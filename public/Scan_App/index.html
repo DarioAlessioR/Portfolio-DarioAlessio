@@ -1,1 +1,486 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Scan App - Almacén</title>
 
+  <!-- Librería de lectura de códigos de barras en tiempo real -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+
+  <style>
+    * { box-sizing: border-box; font-family: Arial, sans-serif; }
+    body { margin: 0; padding: 15px; background-color: #f1f5f9; font-size: 18px; }
+    h2, h3 { text-align: center; color: #0f172a; margin-top: 5px; }
+
+    .card {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 15px;
+      margin-bottom: 15px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+    }
+
+    label { font-weight: bold; display: block; margin-bottom: 6px; margin-top: 10px; }
+    input, textarea, button, select {
+      width: 100%;
+      font-size: 18px;
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid #94a3b8;
+      margin-bottom: 10px;
+    }
+
+    button {
+      background-color: #2563eb;
+      color: white;
+      font-weight: bold;
+      border: none;
+      cursor: pointer;
+    }
+
+    button:active { opacity: 0.8; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-secondary { background-color: #64748b; }
+    .btn-success { background-color: #16a34a; }
+    .btn-danger { background-color: #dc2626; }
+    .hidden { display: none !important; }
+
+    .product-item {
+      border-left: 6px solid #cbd5e1;
+      background: white;
+      padding: 15px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+
+    .product-item.completed {
+      border-left-color: #16a34a;
+      background-color: #f0fdf4;
+    }
+
+    .product-title { font-size: 20px; font-weight: bold; margin-bottom: 8px; }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 14px;
+      font-weight: bold;
+      color: white;
+      background: #64748b;
+    }
+    .badge.success { background: #16a34a; }
+
+    /* Visor de cámara en vivo */
+    #reader {
+      width: 100%;
+      min-height: 220px;
+      background: #000;
+      border-radius: 8px;
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+
+    /* Caja de Consola de Diagnóstico */
+    #debugBox {
+      background: #0f172a;
+      color: #38bdf8;
+      font-family: monospace;
+      font-size: 13px;
+      padding: 12px;
+      border-radius: 8px;
+      margin-bottom: 15px;
+      max-height: 180px;
+      overflow-y: auto;
+      text-align: left;
+      line-height: 1.4;
+      border: 2px solid #334155;
+    }
+
+    .weight-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .weight-row input { margin-bottom: 0; }
+    .weight-row button { width: 50px; padding: 10px; margin-bottom: 0; }
+  </style>
+</head>
+
+<body>
+
+  <!-- VISTA 1: INGRESAR LISTA DEL PEDIDO -->
+  <div id="viewAdmin">
+    <h2>📦 Scan App - Nuevo Pedido</h2>
+
+    <div class="card">
+      <label>Nombre del Cliente / Referencia:</label>
+      <input type="text" id="clientRef" placeholder="Ej. Ristorante Italia">
+
+      <label>Pegar Lista de Productos (un producto por línea):</label>
+      <textarea id="rawOrderList" rows="6" placeholder="Ejemplo:
+Mozzarella fresca
+20 Sacos de Harina"></textarea>
+
+      <button type="button" onclick="startOrderForWorker()">🚀 Cargar Pedido para Almacén</button>
+    </div>
+  </div>
+
+  <!-- VISTA 2: TRABAJADOR DE ALMACÉN -->
+  <div id="viewWorker" class="hidden">
+    <h3 id="workerClientHeader">Pedido: </h3>
+
+    <div id="productList"></div>
+
+    <button type="button" id="sendOrderBtn" class="btn-success" onclick="finishAndSendOrder()" style="font-size: 22px; padding: 18px; margin-top:15px;">
+      ✅ Finalizar y Enviar Pedido
+    </button>
+  </div>
+
+  <!-- MODAL DE ESCANEO CON CONSOLA DE DIAGNÓSTICO -->
+  <div id="viewScanner" class="hidden" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.92); z-index: 99999; padding: 15px; overflow-y: auto;">
+
+    <div class="card" style="margin-top: 10px;">
+      <h3 id="scanProductTitle" style="color:#2563eb;">Producto</h3>
+
+      <!-- Visor de cámara activa -->
+      <div id="reader"></div>
+
+      <!-- Consola de Diagnóstico de Errores -->
+      <label style="margin-top:0;">📋 Diagnóstico de Sistema en Vivo:</label>
+      <div id="debugBox">Iniciando diagnóstico...</div>
+
+      <label>Código Escaneado / Manual:</label>
+      <input type="text" id="scannedBarcode" placeholder="Esperando escaneo..." style="font-weight:bold; text-align:center; color:#2563eb; font-size:20px;">
+
+      <label>Tipo de Registro:</label>
+      <select id="entryType" onchange="toggleEntryType()">
+        <option value="quantity">Por Unidades (Sacos, Cajas, Latas)</option>
+        <option value="weight">Por Peso Variable (Kg / Jamones, Quesos)</option>
+      </select>
+
+      <!-- SECCIÓN UNIDADES -->
+      <div id="secQuantity">
+        <label>Cantidad:</label>
+        <input type="number" id="inputQuantity" value="1" min="1">
+      </div>
+
+      <!-- SECCIÓN PESOS -->
+      <div id="secWeight" class="hidden">
+        <label>Pesos de cada pieza (kg):</label>
+        <div id="weightsContainer"></div>
+        <button type="button" class="btn-secondary" onclick="addWeightInput()">+ Agregar otra pieza</button>
+      </div>
+
+      <br>
+      <button type="button" class="btn-success" onclick="saveItemData()">💾 Guardar Ítem</button>
+      <button type="button" class="btn-danger" onclick="closeScannerModal()">Cancelar / Cerrar</button>
+    </div>
+
+  </div>
+
+  <script>
+    // Pega aquí la URL de implementación (/exec) de tu Web App de Google Apps Script
+    const APPS_SCRIPT_WEB_APP_URL = "PEGA_AQUI_TU_URL_DE_APPS_SCRIPT_EXEC";
+
+    let currentOrder = [];
+    let activeIndex = null;
+    let html5QrCode = null;
+    let lastDecodedCode = "";
+    let lastDecodedAt = 0;
+
+    function logDebug(msg, isError) {
+      const box = document.getElementById("debugBox");
+      const color = isError ? "#f87171" : "#38bdf8";
+      box.innerHTML += `<div style="color:${color}; font-weight:${isError ? 'bold' : 'normal'};">• ${escapeHtml(msg)}</div>`;
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function clearDebug() {
+      document.getElementById("debugBox").innerHTML = "";
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // 1. Cargar Pedido
+    function startOrderForWorker() {
+      const client = document.getElementById("clientRef").value.trim() || "Cliente sin nombre";
+      const rawText = document.getElementById("rawOrderList").value.trim();
+
+      if (!rawText) {
+        alert("Por favor, ingresa al menos un producto.");
+        return;
+      }
+
+      const lines = rawText.split("\n").map(l => l.trim()).filter(l => l.length > 0);
+
+      currentOrder = lines.map(line => ({
+        originalText: line,
+        barcode: "",
+        entryType: "quantity",
+        quantity: 1,
+        weights: [],
+        totalWeight: 0,
+        completed: false
+      }));
+
+      document.getElementById("workerClientHeader").innerText = "Pedido: " + client;
+      renderProductList();
+
+      document.getElementById("viewAdmin").classList.add("hidden");
+      document.getElementById("viewWorker").classList.remove("hidden");
+    }
+
+    // 2. Renderizar Lista
+    function renderProductList() {
+      const container = document.getElementById("productList");
+      let html = "";
+
+      currentOrder.forEach((item, index) => {
+        const isDone = item.completed;
+
+        html += `
+          <div class="product-item ${isDone ? 'completed' : ''}">
+            <div class="product-title">${escapeHtml(item.originalText)}</div>
+
+            <div>
+              ${isDone ? `<span class="badge success">✓ Registrado</span>` : `<span class="badge">Pendiente</span>`}
+              ${item.barcode ? `<small style="display:block; margin-top:5px; color:#475569;">Cód: <b>${escapeHtml(item.barcode)}</b></small>` : ''}
+              ${isDone && item.entryType === 'quantity' ? `<small style="display:block; color:#0284c7;">Cantidad: <b>${item.quantity}</b></small>` : ''}
+              ${isDone && item.entryType === 'weight' ? `<small style="display:block; color:#0284c7;">Pesos: <b>${item.weights.join(' kg, ')} kg</b> (Total: ${item.totalWeight} kg)</small>` : ''}
+            </div>
+
+            <button type="button" style="margin-top:10px;" onclick="openScannerModal(${index})">
+              ${isDone ? '✏️ Modificar / Volver a Escanear' : '📷 Escanear y Registrar'}
+            </button>
+          </div>
+        `;
+      });
+
+      container.innerHTML = html;
+    }
+
+    // 3. Abrir Modal e iniciar cámara continua
+    async function openScannerModal(index) {
+      activeIndex = index;
+      lastDecodedCode = "";
+      lastDecodedAt = 0;
+
+      const item = currentOrder[index];
+
+      document.getElementById("scanProductTitle").innerText = item.originalText;
+      document.getElementById("scannedBarcode").value = item.barcode || "";
+      document.getElementById("entryType").value = item.entryType || "quantity";
+      document.getElementById("inputQuantity").value = item.quantity || 1;
+
+      document.getElementById("weightsContainer").innerHTML = "";
+      if (item.weights && item.weights.length > 0) {
+        item.weights.forEach(w => addWeightInput(w));
+      } else {
+        addWeightInput();
+      }
+
+      toggleEntryType();
+      document.getElementById("viewScanner").classList.remove("hidden");
+
+      await startCameraDiagnostic();
+    }
+
+    // PRUEBA DIAGNÓSTICA + ESCANEO CONTINUO
+    async function startCameraDiagnostic() {
+      clearDebug();
+      logDebug("🔍 INICIANDO CÁMARA CONTINUA...");
+
+      logDebug("Contexto seguro (HTTPS): " + (window.isSecureContext ? "SÍ ✅" : "NO ❌"));
+      logDebug("En iframe: " + (window.self !== window.top ? "SÍ ⚠️" : "NO ✅"));
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        logDebug("❌ ERROR: navigator.mediaDevices no disponible.", true);
+        return;
+      }
+
+      try {
+        logDebug("Solicitando permiso de cámara...");
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+        logDebug("✅ Permiso concedido.");
+        stream.getTracks().forEach(track => track.stop());
+      } catch (err) {
+        logDebug("❌ ERROR getUserMedia: " + err.name + " - " + err.message, true);
+        return;
+      }
+
+      try {
+        const devices = await Html5Qrcode.getCameras();
+        if (!devices || devices.length === 0) {
+          logDebug("❌ No se detectaron cámaras.", true);
+          return;
+        }
+
+        let selectedCamId = devices[0].id;
+        for (const dev of devices) {
+          const label = (dev.label || "").toLowerCase();
+          if (label.includes("back") || label.includes("trasera") || label.includes("rear") || label.includes("environment")) {
+            selectedCamId = dev.id;
+            break;
+          }
+        }
+        if (devices.length > 1 && selectedCamId === devices[0].id) {
+          selectedCamId = devices[devices.length - 1].id;
+        }
+
+        await stopLiveCamera();
+        html5QrCode = new Html5Qrcode("reader");
+
+        await html5QrCode.start(
+          selectedCamId,
+          { fps: 10, qrbox: { width: 250, height: 160 } },
+          (decodedText) => {
+            const now = Date.now();
+            if (decodedText === lastDecodedCode && (now - lastDecodedAt) < 1500) return;
+            lastDecodedCode = decodedText;
+            lastDecodedAt = now;
+
+            document.getElementById("scannedBarcode").value = decodedText;
+            logDebug("🎉 Código detectado: " + decodedText);
+            if (navigator.vibrate) navigator.vibrate(150);
+          },
+          () => {}
+        );
+
+        logDebug("✅ Escaneo continuo activo.");
+      } catch (err) {
+        logDebug("❌ ERROR al iniciar escáner: " + err.name + " - " + err.message, true);
+      }
+    }
+
+    async function stopLiveCamera() {
+      if (html5QrCode) {
+        try {
+          await html5QrCode.stop();
+          html5QrCode.clear();
+        } catch (e) {}
+        html5QrCode = null;
+      }
+    }
+
+    async function closeScannerModal() {
+      await stopLiveCamera();
+      document.getElementById("viewScanner").classList.add("hidden");
+    }
+
+    function toggleEntryType() {
+      const type = document.getElementById("entryType").value;
+      if (type === "quantity") {
+        document.getElementById("secQuantity").classList.remove("hidden");
+        document.getElementById("secWeight").classList.add("hidden");
+      } else {
+        document.getElementById("secQuantity").classList.add("hidden");
+        document.getElementById("secWeight").classList.remove("hidden");
+      }
+    }
+
+    function addWeightInput(value) {
+      const val = (value !== undefined && value !== null) ? value : "";
+      const container = document.getElementById("weightsContainer");
+      const div = document.createElement("div");
+      div.className = "weight-row";
+      div.innerHTML = `
+        <input type="number" step="0.01" placeholder="Ej. 3.50" value="${val}" class="weight-val">
+        <button type="button" class="btn-danger" onclick="this.parentElement.remove()">X</button>
+      `;
+      container.appendChild(div);
+    }
+
+    async function saveItemData() {
+      const item = currentOrder[activeIndex];
+      const barcode = document.getElementById("scannedBarcode").value.trim();
+      const entryType = document.getElementById("entryType").value;
+
+      item.barcode = barcode;
+      item.entryType = entryType;
+
+      if (entryType === "quantity") {
+        item.quantity = Number(document.getElementById("inputQuantity").value) || 1;
+        item.weights = [];
+        item.totalWeight = 0;
+      } else {
+        const weightInputs = document.querySelectorAll(".weight-val");
+        const weights = [];
+        let total = 0;
+
+        weightInputs.forEach(inp => {
+          const val = parseFloat(inp.value);
+          if (!isNaN(val) && val > 0) {
+            weights.push(val);
+            total += val;
+          }
+        });
+
+        item.weights = weights;
+        item.totalWeight = Math.round(total * 100) / 100;
+        item.quantity = weights.length;
+      }
+
+      item.completed = true;
+      await closeScannerModal();
+      renderProductList();
+    }
+
+    async function finishAndSendOrder() {
+      if (!APPS_SCRIPT_WEB_APP_URL || APPS_SCRIPT_WEB_APP_URL.indexOf("PEGA_AQUI") === 0) {
+        alert("Primero configura APPS_SCRIPT_WEB_APP_URL en index.html.");
+        return;
+      }
+
+      const clientRef = document.getElementById("clientRef").value.trim();
+      const payload = {
+        clientRef: clientRef,
+        items: currentOrder
+      };
+
+      if (!confirm("¿Deseas finalizar y enviar este pedido a la hoja de cálculo?")) return;
+
+      const btn = document.getElementById("sendOrderBtn");
+      btn.disabled = true;
+      btn.textContent = "⏳ Enviando pedido...";
+
+      try {
+        const response = await fetch(APPS_SCRIPT_WEB_APP_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload)
+        });
+
+        const text = await response.text();
+        let res = null;
+        try {
+          res = JSON.parse(text);
+        } catch (parseErr) {
+          throw new Error("Respuesta no JSON de Apps Script: " + text.slice(0, 180));
+        }
+
+        if (res && res.success) {
+          alert("✅ Pedido guardado con éxito en Google Sheets.");
+          location.reload();
+        } else {
+          throw new Error(res && res.message ? res.message : "Error al guardar en Sheets.");
+        }
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = "✅ Finalizar y Enviar Pedido";
+        alert("Error de conexión: " + (err.message || err));
+      }
+    }
+  </script>
+</body>
+</html>
