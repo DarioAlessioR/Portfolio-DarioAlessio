@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Scan App - Almacén</title>
 
-  <!-- Librería de lectura de códigos de barras en tiempo real -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
 
   <style>
@@ -20,6 +19,26 @@
       padding: 15px;
       margin-bottom: 15px;
       box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 14px;
+      border-radius: 10px;
+      margin-bottom: 14px;
+      font-size: 15px;
+    }
+    .topbar button {
+      width: auto;
+      padding: 8px 12px;
+      font-size: 14px;
+      margin-bottom: 0;
     }
 
     .row-actions {
@@ -142,58 +161,88 @@
 
 <body>
 
-  <!-- VISTA 1: INGRESAR LISTA DEL PEDIDO -->
-  <div id="viewAdmin">
-    <h2>📦 Scan App - Nuevo Pedido</h2>
-
+  <!-- PANTALLA DE LOGIN POR PIN -->
+  <div id="viewLogin" style="max-width: 420px; margin: 40px auto;">
     <div class="card">
-      <div class="row-actions">
-        <button type="button" class="btn-secondary" id="btnSyncCustomers" onclick="syncCustomersFromRackbeat()">
-          ☁️ Sincronizar Clientes y Sucursales
-        </button>
-        <button type="button" class="btn-secondary" id="btnSyncProducts" onclick="syncProductsFromRackbeat()">
-          📦 Sincronizar Productos
-        </button>
-      </div>
-      <div id="customersSyncStatus" class="meta-note">Cargando caché de clientes...</div>
-      <div id="productsSyncStatus" class="meta-note">Catálogo de productos: pendiente de sincronizar en esta sesión.</div>
+      <h2>🔐 Scan App - Acceso</h2>
+      <p class="meta-note" style="text-align:center;">Ingresa tu PIN de usuario para continuar.</p>
 
-      <label>Cliente (Rackbeat):</label>
-      <select id="customerSelect" onchange="onCustomerChange()">
-        <option value="">-- Selecciona un cliente --</option>
-      </select>
+      <label>PIN:</label>
+      <input type="password" id="loginPinInput" inputmode="numeric" maxlength="10" placeholder="Ej. 1111" onkeydown="if(event.key==='Enter') handleLogin()">
 
-      <div id="addressGroup" class="hidden">
-        <label>Sucursal / Delivery Address:</label>
-        <select id="addressSelect" onchange="updateCustomerPreview()">
-          <option value="">-- Selecciona una sucursal --</option>
-        </select>
-      </div>
-
-      <label>Referencia visible / Manual (opcional):</label>
-      <input type="text" id="clientRef" placeholder="Ej. Ristorante Italia — Sucursal Centro">
-
-      <label>Pegar Lista de Productos (un producto por línea):</label>
-      <textarea id="rawOrderList" rows="6" placeholder="Ejemplo:
-Mozzarella fresca
-20 Sacos de Harina"></textarea>
-
-      <button type="button" onclick="startOrderForWorker()">🚀 Cargar Pedido para Almacén</button>
+      <button type="button" id="btnLogin" onclick="handleLogin()">Entrar</button>
+      <div id="loginError" class="meta-note" style="color:#dc2626; font-weight:bold; text-align:center;"></div>
     </div>
   </div>
 
-  <!-- VISTA 2: TRABAJADOR DE ALMACÉN -->
-  <div id="viewWorker" class="hidden">
-    <h3 id="workerClientHeader">Pedido: </h3>
+  <!-- APP PRINCIPAL -->
+  <div id="viewApp" class="hidden">
+    <div class="topbar">
+      <div id="sessionBadge">Usuario: —</div>
+      <button type="button" class="btn-secondary" onclick="logout()">Cerrar sesión</button>
+    </div>
 
-    <div id="productList"></div>
+    <!-- VISTA 1: CREAR PEDIDO (ADMIN / TEAM LEADER) -->
+    <div id="viewAdmin">
+      <h2>📦 Scan App - Nuevo Pedido</h2>
 
-    <button type="button" id="sendOrderBtn" class="btn-success" onclick="finishAndSendOrder()" style="font-size: 22px; padding: 18px; margin-top:15px;">
-      ✅ Finalizar y Enviar Pedido
-    </button>
+      <div class="card">
+        <div id="adminSyncBox" class="row-actions hidden">
+          <button type="button" class="btn-secondary" id="btnSyncCustomers" onclick="syncCustomersFromRackbeat()">
+            ☁️ Sincronizar Clientes y Sucursales
+          </button>
+          <button type="button" class="btn-secondary" id="btnSyncProducts" onclick="syncProductsFromRackbeat()">
+            📦 Sincronizar Productos
+          </button>
+        </div>
+        <div id="customersSyncStatus" class="meta-note">Cargando caché de clientes...</div>
+        <div id="productsSyncStatus" class="meta-note hidden">Catálogo de productos: pendiente de sincronizar en esta sesión.</div>
+
+        <label>Cliente (Rackbeat):</label>
+        <select id="customerSelect" onchange="onCustomerChange()">
+          <option value="">-- Selecciona un cliente --</option>
+        </select>
+
+        <div id="addressGroup" class="hidden">
+          <label>Sucursal / Delivery Address:</label>
+          <select id="addressSelect" onchange="updateCustomerPreview()">
+            <option value="">-- Selecciona una sucursal --</option>
+          </select>
+        </div>
+
+        <label>Referencia visible / Manual (opcional):</label>
+        <input type="text" id="clientRef" placeholder="Ej. Ristorante Italia — Sucursal Centro">
+
+        <label>Pegar Lista de Productos (un producto por línea):</label>
+        <textarea id="rawOrderList" rows="6" placeholder="Ejemplo:
+Mozzarella fresca
+20 Sacos de Harina"></textarea>
+
+        <button type="button" onclick="startOrderForWorker()">🚀 Cargar Pedido para Almacén</button>
+      </div>
+    </div>
+
+    <!-- AVISO PARA TRABAJADOR SIN ORDEN ACTIVA -->
+    <div id="viewWorkerNotice" class="hidden">
+      <div class="card" style="text-align:center;">
+        <h3>👷 Modo Trabajador</h3>
+        <p class="meta-note">Tu rol no permite crear pedidos ni sincronizar Rackbeat. Espera a que un Administrador o Team Leader asigne/cargue una orden o conecta el tablero de Órdenes.</p>
+      </div>
+    </div>
+
+    <!-- VISTA 2: TRABAJADOR DE ALMACÉN -->
+    <div id="viewWorker" class="hidden">
+      <h3 id="workerClientHeader">Pedido: </h3>
+
+      <div id="productList"></div>
+
+      <button type="button" id="sendOrderBtn" class="btn-success" onclick="finishAndSendOrder()" style="font-size: 22px; padding: 18px; margin-top:15px;">
+        ✅ Finalizar y Enviar Pedido
+      </button>
+    </div>
   </div>
 
-  <!-- MODAL DE ESCANEO CON CONSOLA DE DIAGNÓSTICO -->
+  <!-- MODAL DE ESCANEO -->
   <div id="viewScanner" class="hidden" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.92); z-index: 99999; padding: 15px; overflow-y: auto;">
     <div class="card" style="margin-top: 10px;">
       <h3 id="scanProductTitle" style="color:#2563eb;">Producto</h3>
@@ -236,7 +285,9 @@ Mozzarella fresca
 
   <script>
     const APPS_SCRIPT_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyzCm6VtU0kGOCqeeoaBgxiP6bynQhLrshLzpEH5bOD7NhLkqZIcbdsLyCUwz8rhQ/exec";
+    const SESSION_KEY = "scan_app_session_v1";
 
+    let currentSession = null; // { name, role, pin }
     let customersCache = [];
     let productsCache = [];
     let selectedCustomerMeta = {
@@ -254,8 +305,93 @@ Mozzarella fresca
     let audioCtx = null;
 
     document.addEventListener("DOMContentLoaded", () => {
-      loadCustomersCache();
+      try {
+        const saved = sessionStorage.getItem(SESSION_KEY);
+        if (saved) {
+          currentSession = JSON.parse(saved);
+        }
+      } catch (e) {}
+
+      if (currentSession && currentSession.pin && currentSession.role) {
+        enterAppView();
+      } else {
+        showLoginView();
+      }
     });
+
+    function showLoginView() {
+      document.getElementById("viewApp").classList.add("hidden");
+      document.getElementById("viewLogin").classList.remove("hidden");
+      document.getElementById("loginPinInput").value = "";
+      document.getElementById("loginPinInput").focus();
+    }
+
+    async function handleLogin() {
+      const pin = document.getElementById("loginPinInput").value.trim();
+      const errEl = document.getElementById("loginError");
+      const btn = document.getElementById("btnLogin");
+      errEl.textContent = "";
+
+      if (!pin) {
+        errEl.textContent = "Ingresa tu PIN.";
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "Verificando...";
+
+      try {
+        const res = await fetch(APPS_SCRIPT_WEB_APP_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action: "login", pin: pin })
+        });
+        const data = JSON.parse(await res.text());
+        if (!data || !data.success || !data.user) {
+          throw new Error(data && data.message ? data.message : "PIN inválido.");
+        }
+
+        currentSession = {
+          name: data.user.name,
+          role: data.user.role,
+          pin: pin
+        };
+        sessionStorage.setItem(SESSION_KEY, JSON.stringify(currentSession));
+        enterAppView();
+      } catch (err) {
+        errEl.textContent = err.message || "Error al iniciar sesión.";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Entrar";
+      }
+    }
+
+    function logout() {
+      currentSession = null;
+      sessionStorage.removeItem(SESSION_KEY);
+      currentOrder = [];
+      showLoginView();
+    }
+
+    function enterAppView() {
+      document.getElementById("viewLogin").classList.add("hidden");
+      document.getElementById("viewApp").classList.remove("hidden");
+      document.getElementById("sessionBadge").textContent = `Usuario: ${currentSession.name} (${currentSession.role})`;
+
+      const isAdmin = currentSession.role === "Administrador";
+      const canCreate = isAdmin || currentSession.role === "Team Leader";
+
+      document.getElementById("adminSyncBox").classList.toggle("hidden", !isAdmin);
+      document.getElementById("productsSyncStatus").classList.toggle("hidden", !isAdmin);
+
+      document.getElementById("viewAdmin").classList.toggle("hidden", !canCreate);
+      document.getElementById("viewWorkerNotice").classList.toggle("hidden", canCreate);
+      document.getElementById("viewWorker").classList.add("hidden");
+
+      if (canCreate) {
+        loadCustomersCache();
+      }
+    }
 
     async function loadCustomersCache() {
       const statusEl = document.getElementById("customersSyncStatus");
@@ -264,9 +400,7 @@ Mozzarella fresca
 
       try {
         const res = await fetch(`${APPS_SCRIPT_WEB_APP_URL}?action=customers`);
-        const text = await res.text();
-        const data = JSON.parse(text);
-
+        const data = JSON.parse(await res.text());
         if (!data || !data.success) {
           throw new Error(data && data.message ? data.message : "No se pudo leer Customers_Cache.");
         }
@@ -290,9 +424,11 @@ Mozzarella fresca
       }
     }
 
-    async function syncRackbeatCache(actionName, promptMsg, btnId, statusId, labelDefault, labelBusy, formatSuccess) {
-      const pin = prompt(promptMsg);
-      if (pin === null) return;
+    async function syncRackbeatCache(actionName, btnId, statusId, labelDefault, labelBusy, formatSuccess) {
+      if (!currentSession || currentSession.role !== "Administrador") {
+        alert("Solo Administrador puede sincronizar Rackbeat.");
+        return null;
+      }
 
       const btn = document.getElementById(btnId);
       const statusEl = document.getElementById(statusId);
@@ -303,11 +439,9 @@ Mozzarella fresca
         const res = await fetch(APPS_SCRIPT_WEB_APP_URL, {
           method: "POST",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({ action: actionName, pin: pin.trim() })
+          body: JSON.stringify({ action: actionName, pin: currentSession.pin })
         });
-        const text = await res.text();
-        const data = JSON.parse(text);
-
+        const data = JSON.parse(await res.text());
         if (!data || !data.success) {
           throw new Error(data && data.message ? data.message : "Error al sincronizar.");
         }
@@ -329,22 +463,18 @@ Mozzarella fresca
     async function syncCustomersFromRackbeat() {
       const data = await syncRackbeatCache(
         "syncCustomers",
-        "Ingresa el PIN de administrador para sincronizar clientes y sucursales desde Rackbeat:",
         "btnSyncCustomers",
         "customersSyncStatus",
         "☁️ Sincronizar Clientes y Sucursales",
         "⏳ Sincronizando clientes...",
         (d) => `Clientes sincronizados: ${d.customersSynced} · Sucursales: ${d.addressesSynced}`
       );
-      if (data) {
-        await loadCustomersCache();
-      }
+      if (data) await loadCustomersCache();
     }
 
     async function syncProductsFromRackbeat() {
       const data = await syncRackbeatCache(
         "syncProducts",
-        "Ingresa el PIN de administrador para sincronizar productos desde Rackbeat:",
         "btnSyncProducts",
         "productsSyncStatus",
         "📦 Sincronizar Productos",
@@ -366,18 +496,11 @@ Mozzarella fresca
       const customerNo = document.getElementById("customerSelect").value;
       const addressGroup = document.getElementById("addressGroup");
       const addressSelect = document.getElementById("addressSelect");
-
       addressSelect.innerHTML = `<option value="">-- Selecciona una sucursal --</option>`;
 
       if (!customerNo) {
         addressGroup.classList.add("hidden");
-        selectedCustomerMeta = {
-          customerNo: "",
-          customerName: "",
-          addressId: "",
-          addressName: "",
-          displayLabel: ""
-        };
+        selectedCustomerMeta = { customerNo: "", customerName: "", addressId: "", addressName: "", displayLabel: "" };
         return;
       }
 
@@ -385,7 +508,6 @@ Mozzarella fresca
       if (!customer) return;
 
       const addresses = Array.isArray(customer.addresses) ? customer.addresses : [];
-
       if (addresses.length >= 2) {
         addresses.forEach((a) => {
           const opt = document.createElement("option");
@@ -404,7 +526,6 @@ Mozzarella fresca
           addressSelect.appendChild(opt);
         }
       }
-
       updateCustomerPreview();
     }
 
@@ -427,10 +548,7 @@ Mozzarella fresca
         addressName = addresses[0].addressName || "";
       }
 
-      const displayLabel = addressName
-        ? `${customer.customerName} — ${addressName}`
-        : customer.customerName;
-
+      const displayLabel = addressName ? `${customer.customerName} — ${addressName}` : customer.customerName;
       selectedCustomerMeta = {
         customerNo: customer.customerNo,
         customerName: customer.customerName,
@@ -438,7 +556,6 @@ Mozzarella fresca
         addressName: addressName,
         displayLabel: displayLabel
       };
-
       document.getElementById("clientRef").value = displayLabel;
     }
 
@@ -455,27 +572,15 @@ Mozzarella fresca
       try {
         unlockAudio();
         if (!audioCtx) return;
-
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
-
-        if (type === "ok") {
-          osc.type = "sine";
-          osc.frequency.setValueAtTime(1046, audioCtx.currentTime);
-          gain.gain.setValueAtTime(0.18, audioCtx.currentTime);
-          osc.connect(gain);
-          gain.connect(audioCtx.destination);
-          osc.start();
-          osc.stop(audioCtx.currentTime + 0.14);
-        } else {
-          osc.type = "triangle";
-          osc.frequency.setValueAtTime(320, audioCtx.currentTime);
-          gain.gain.setValueAtTime(0.18, audioCtx.currentTime);
-          osc.connect(gain);
-          gain.connect(audioCtx.destination);
-          osc.start();
-          osc.stop(audioCtx.currentTime + 0.22);
-        }
+        osc.type = type === "ok" ? "sine" : "triangle";
+        osc.frequency.setValueAtTime(type === "ok" ? 1046 : 320, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.18, audioCtx.currentTime);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + (type === "ok" ? 0.14 : 0.22));
       } catch (e) {}
     }
 
@@ -486,9 +591,7 @@ Mozzarella fresca
       box.scrollTop = box.scrollHeight;
     }
 
-    function clearDebug() {
-      document.getElementById("debugBox").innerHTML = "";
-    }
+    function clearDebug() { document.getElementById("debugBox").innerHTML = ""; }
 
     function escapeHtml(str) {
       return String(str || "")
@@ -503,76 +606,50 @@ Mozzarella fresca
       const customer = customersCache.find((c) => String(c.customerNo) === String(customerNo));
       const addresses = customer && Array.isArray(customer.addresses) ? customer.addresses : [];
 
-      if (!customerNo) {
-        alert("Selecciona un cliente antes de cargar el pedido.");
-        return;
-      }
-
+      if (!customerNo) { alert("Selecciona un cliente antes de cargar el pedido."); return; }
       if (addresses.length >= 2 && !document.getElementById("addressSelect").value) {
         alert("Este cliente tiene varias sucursales. Selecciona una delivery address.");
         return;
       }
 
       updateCustomerPreview();
-
-      const client = document.getElementById("clientRef").value.trim()
-        || selectedCustomerMeta.displayLabel
-        || "Cliente sin nombre";
-
+      const client = document.getElementById("clientRef").value.trim() || selectedCustomerMeta.displayLabel || "Cliente sin nombre";
       const rawText = document.getElementById("rawOrderList").value.trim();
-      if (!rawText) {
-        alert("Por favor, ingresa al menos un producto.");
-        return;
-      }
+      if (!rawText) { alert("Por favor, ingresa al menos un producto."); return; }
 
       const lines = rawText.split("\n").map(l => l.trim()).filter(l => l.length > 0);
       currentOrder = lines.map(line => ({
-        originalText: line,
-        barcode: "",
-        entryType: "quantity",
-        quantity: 1,
-        weights: [],
-        totalWeight: 0,
-        completed: false
+        originalText: line, barcode: "", entryType: "quantity", quantity: 1, weights: [], totalWeight: 0, completed: false
       }));
 
       document.getElementById("workerClientHeader").innerText = "Pedido: " + client;
       renderProductList();
-
       document.getElementById("viewAdmin").classList.add("hidden");
       document.getElementById("viewWorker").classList.remove("hidden");
     }
 
     function renderProductList() {
       const container = document.getElementById("productList");
-      let html = "";
-
-      currentOrder.forEach((item, index) => {
-        const isDone = item.completed;
-        html += `
-          <div class="product-item ${isDone ? 'completed' : ''}">
-            <div class="product-title">${escapeHtml(item.originalText)}</div>
-            <div>
-              ${isDone ? `<span class="badge success">✓ Registrado</span>` : `<span class="badge">Pendiente</span>`}
-              ${item.barcode ? `<small style="display:block; margin-top:5px; color:#475569;">Cód: <b>${escapeHtml(item.barcode)}</b></small>` : ''}
-              ${isDone && item.entryType === 'quantity' ? `<small style="display:block; color:#0284c7;">Cantidad: <b>${item.quantity}</b></small>` : ''}
-              ${isDone && item.entryType === 'weight' ? `<small style="display:block; color:#0284c7;">Pesos: <b>${item.weights.join(' kg, ')} kg</b> (Total: ${item.totalWeight} kg)</small>` : ''}
-            </div>
-            <button type="button" style="margin-top:10px;" onclick="openScannerModal(${index})">
-              ${isDone ? '✏️ Modificar / Volver a Escanear' : '📷 Escanear y Registrar'}
-            </button>
+      container.innerHTML = currentOrder.map((item, index) => `
+        <div class="product-item ${item.completed ? 'completed' : ''}">
+          <div class="product-title">${escapeHtml(item.originalText)}</div>
+          <div>
+            ${item.completed ? `<span class="badge success">✓ Registrado</span>` : `<span class="badge">Pendiente</span>`}
+            ${item.barcode ? `<small style="display:block; margin-top:5px; color:#475569;">Cód: <b>${escapeHtml(item.barcode)}</b></small>` : ''}
+            ${item.completed && item.entryType === 'quantity' ? `<small style="display:block; color:#0284c7;">Cantidad: <b>${item.quantity}</b></small>` : ''}
+            ${item.completed && item.entryType === 'weight' ? `<small style="display:block; color:#0284c7;">Pesos: <b>${item.weights.join(' kg, ')} kg</b> (Total: ${item.totalWeight} kg)</small>` : ''}
           </div>
-        `;
-      });
-
-      container.innerHTML = html;
+          <button type="button" style="margin-top:10px;" onclick="openScannerModal(${index})">
+            ${item.completed ? '✏️ Modificar / Volver a Escanear' : '📷 Escanear y Registrar'}
+          </button>
+        </div>
+      `).join("");
     }
 
     async function openScannerModal(index) {
       unlockAudio();
       activeIndex = index;
       scanLocked = false;
-
       const item = currentOrder[index];
       document.getElementById("scanProductTitle").innerText = item.originalText;
       document.getElementById("scannedBarcode").value = item.barcode || "";
@@ -580,14 +657,9 @@ Mozzarella fresca
       document.getElementById("inputQuantity").value = item.quantity || 1;
       document.getElementById("scanStatusBanner").classList.add("hidden");
       document.getElementById("btnRescan").classList.add("hidden");
-
       document.getElementById("weightsContainer").innerHTML = "";
-      if (item.weights && item.weights.length > 0) {
-        item.weights.forEach(w => addWeightInput(w));
-      } else {
-        addWeightInput();
-      }
-
+      if (item.weights && item.weights.length > 0) item.weights.forEach(w => addWeightInput(w));
+      else addWeightInput();
       toggleEntryType();
       document.getElementById("viewScanner").classList.remove("hidden");
       await startCameraDiagnostic();
@@ -599,15 +671,12 @@ Mozzarella fresca
       document.getElementById("scanStatusBanner").classList.add("hidden");
       document.getElementById("btnRescan").classList.add("hidden");
       document.getElementById("reader").classList.remove("hidden");
-
       clearDebug();
       logDebug("🔍 INICIANDO CÁMARA...");
-
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         logDebug("❌ ERROR: navigator.mediaDevices no disponible.", true);
         return;
       }
-
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
         stream.getTracks().forEach(track => track.stop());
@@ -615,42 +684,29 @@ Mozzarella fresca
         logDebug("❌ ERROR getUserMedia: " + err.name + " - " + err.message, true);
         return;
       }
-
       try {
         const devices = await Html5Qrcode.getCameras();
-        if (!devices || devices.length === 0) {
-          logDebug("❌ No se detectaron cámaras.", true);
-          return;
-        }
-
+        if (!devices || devices.length === 0) { logDebug("❌ No se detectaron cámaras.", true); return; }
         let selectedCamId = devices[0].id;
         for (const dev of devices) {
           const label = (dev.label || "").toLowerCase();
           if (label.includes("back") || label.includes("trasera") || label.includes("rear") || label.includes("environment")) {
-            selectedCamId = dev.id;
-            break;
+            selectedCamId = dev.id; break;
           }
         }
-        if (devices.length > 1 && selectedCamId === devices[0].id) {
-          selectedCamId = devices[devices.length - 1].id;
-        }
-
+        if (devices.length > 1 && selectedCamId === devices[0].id) selectedCamId = devices[devices.length - 1].id;
         await stopLiveCamera();
         html5QrCode = new Html5Qrcode("reader");
-
         await html5QrCode.start(
           selectedCamId,
           { fps: 10, qrbox: { width: 250, height: 160 } },
           async (decodedText) => {
             if (scanLocked) return;
             scanLocked = true;
-
             document.getElementById("scannedBarcode").value = decodedText;
             playScanBeep("ok");
             if (navigator.vibrate) navigator.vibrate(150);
-
             logDebug("🎉 Código detectado: " + decodedText);
-
             await stopLiveCamera();
             document.getElementById("reader").classList.add("hidden");
             document.getElementById("scanStatusBanner").innerText = "✅ Escaneado: " + decodedText;
@@ -659,7 +715,6 @@ Mozzarella fresca
           },
           () => {}
         );
-
         logDebug("✅ Cámara lista. Apunta al código.");
       } catch (err) {
         logDebug("❌ ERROR al iniciar escáner: " + err.name + " - " + err.message, true);
@@ -668,10 +723,7 @@ Mozzarella fresca
 
     async function stopLiveCamera() {
       if (html5QrCode) {
-        try {
-          await html5QrCode.stop();
-          html5QrCode.clear();
-        } catch (e) {}
+        try { await html5QrCode.stop(); html5QrCode.clear(); } catch (e) {}
         html5QrCode = null;
       }
     }
@@ -683,57 +735,40 @@ Mozzarella fresca
 
     function toggleEntryType() {
       const type = document.getElementById("entryType").value;
-      if (type === "quantity") {
-        document.getElementById("secQuantity").classList.remove("hidden");
-        document.getElementById("secWeight").classList.add("hidden");
-      } else {
-        document.getElementById("secQuantity").classList.add("hidden");
-        document.getElementById("secWeight").classList.remove("hidden");
-      }
+      document.getElementById("secQuantity").classList.toggle("hidden", type !== "quantity");
+      document.getElementById("secWeight").classList.toggle("hidden", type === "quantity");
     }
 
     function addWeightInput(value) {
       const val = (value !== undefined && value !== null) ? value : "";
-      const container = document.getElementById("weightsContainer");
       const div = document.createElement("div");
       div.className = "weight-row";
       div.innerHTML = `
         <input type="number" step="0.01" placeholder="Ej. 3.50" value="${val}" class="weight-val">
         <button type="button" class="btn-danger" onclick="this.parentElement.remove()">X</button>
       `;
-      container.appendChild(div);
+      document.getElementById("weightsContainer").appendChild(div);
     }
 
     async function saveItemData() {
       const item = currentOrder[activeIndex];
-      const barcode = document.getElementById("scannedBarcode").value.trim();
-      const entryType = document.getElementById("entryType").value;
-
-      item.barcode = barcode;
-      item.entryType = entryType;
-
-      if (entryType === "quantity") {
+      item.barcode = document.getElementById("scannedBarcode").value.trim();
+      item.entryType = document.getElementById("entryType").value;
+      if (item.entryType === "quantity") {
         item.quantity = Number(document.getElementById("inputQuantity").value) || 1;
         item.weights = [];
         item.totalWeight = 0;
       } else {
-        const weightInputs = document.querySelectorAll(".weight-val");
         const weights = [];
         let total = 0;
-
-        weightInputs.forEach(inp => {
+        document.querySelectorAll(".weight-val").forEach(inp => {
           const val = parseFloat(inp.value);
-          if (!isNaN(val) && val > 0) {
-            weights.push(val);
-            total += val;
-          }
+          if (!isNaN(val) && val > 0) { weights.push(val); total += val; }
         });
-
         item.weights = weights;
         item.totalWeight = Math.round(total * 100) / 100;
         item.quantity = weights.length;
       }
-
       item.completed = true;
       await closeScannerModal();
       renderProductList();
@@ -742,30 +777,25 @@ Mozzarella fresca
     async function finishAndSendOrder() {
       const clientRef = document.getElementById("clientRef").value.trim() || selectedCustomerMeta.displayLabel;
       const payload = {
-        clientRef: clientRef,
+        clientRef,
         customerNo: selectedCustomerMeta.customerNo,
         customerName: selectedCustomerMeta.customerName,
         addressId: selectedCustomerMeta.addressId,
         addressName: selectedCustomerMeta.addressName,
+        userName: currentSession ? currentSession.name : "",
+        userRole: currentSession ? currentSession.role : "",
         items: currentOrder
       };
-
       if (!confirm("¿Deseas finalizar y enviar este pedido a la hoja de cálculo?")) return;
-
       const btn = document.getElementById("sendOrderBtn");
       btn.disabled = true;
       btn.textContent = "⏳ Enviando pedido...";
-
       try {
-        const response = await fetch(APPS_SCRIPT_WEB_APP_URL, {
+        const res = JSON.parse(await (await fetch(APPS_SCRIPT_WEB_APP_URL, {
           method: "POST",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
           body: JSON.stringify(payload)
-        });
-
-        const text = await response.text();
-        const res = JSON.parse(text);
-
+        })).text());
         if (res && res.success) {
           alert("✅ Pedido guardado con éxito en Google Sheets.");
           location.reload();
