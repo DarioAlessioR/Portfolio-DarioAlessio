@@ -148,14 +148,15 @@
 
     <div class="card">
       <div class="row-actions">
-        <button type="button" class="btn-secondary" id="btnReloadCustomers" onclick="loadCustomersCache()">
-          ↻ Recargar Clientes
-        </button>
         <button type="button" class="btn-secondary" id="btnSyncCustomers" onclick="syncCustomersFromRackbeat()">
-          ☁️ Sincronizar Rackbeat
+          ☁️ Sincronizar Clientes y Sucursales
+        </button>
+        <button type="button" class="btn-secondary" id="btnSyncProducts" onclick="syncProductsFromRackbeat()">
+          📦 Sincronizar Productos
         </button>
       </div>
       <div id="customersSyncStatus" class="meta-note">Cargando caché de clientes...</div>
+      <div id="productsSyncStatus" class="meta-note">Catálogo de productos: pendiente de sincronizar en esta sesión.</div>
 
       <label>Cliente (Rackbeat):</label>
       <select id="customerSelect" onchange="onCustomerChange()">
@@ -237,6 +238,7 @@ Mozzarella fresca
     const APPS_SCRIPT_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyzCm6VtU0kGOCqeeoaBgxiP6bynQhLrshLzpEH5bOD7NhLkqZIcbdsLyCUwz8rhQ/exec";
 
     let customersCache = [];
+    let productsCache = [];
     let selectedCustomerMeta = {
       customerNo: "",
       customerName: "",
@@ -288,20 +290,20 @@ Mozzarella fresca
       }
     }
 
-    async function syncCustomersFromRackbeat() {
-      const pin = prompt("Ingresa el PIN de administrador para sincronizar clientes desde Rackbeat:");
+    async function syncRackbeatCache(actionName, promptMsg, btnId, statusId, labelDefault, labelBusy, formatSuccess) {
+      const pin = prompt(promptMsg);
       if (pin === null) return;
 
-      const btn = document.getElementById("btnSyncCustomers");
-      const statusEl = document.getElementById("customersSyncStatus");
+      const btn = document.getElementById(btnId);
+      const statusEl = document.getElementById(statusId);
       btn.disabled = true;
-      btn.textContent = "⏳ Sincronizando...";
+      btn.textContent = labelBusy;
 
       try {
         const res = await fetch(APPS_SCRIPT_WEB_APP_URL, {
           method: "POST",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({ action: "syncCustomers", pin: pin.trim() })
+          body: JSON.stringify({ action: actionName, pin: pin.trim() })
         });
         const text = await res.text();
         const data = JSON.parse(text);
@@ -310,14 +312,53 @@ Mozzarella fresca
           throw new Error(data && data.message ? data.message : "Error al sincronizar.");
         }
 
-        alert(`✅ Sincronizados ${data.customersSynced} clientes y ${data.addressesSynced} direcciones.`);
-        await loadCustomersCache();
+        const msg = formatSuccess(data);
+        statusEl.textContent = msg;
+        alert(`✅ ${msg}`);
+        return data;
       } catch (err) {
         statusEl.textContent = `Error de sync: ${err.message || err}`;
-        alert("Error al sincronizar clientes: " + (err.message || err));
+        alert("Error al sincronizar: " + (err.message || err));
+        return null;
       } finally {
         btn.disabled = false;
-        btn.textContent = "☁️ Sincronizar Rackbeat";
+        btn.textContent = labelDefault;
+      }
+    }
+
+    async function syncCustomersFromRackbeat() {
+      const data = await syncRackbeatCache(
+        "syncCustomers",
+        "Ingresa el PIN de administrador para sincronizar clientes y sucursales desde Rackbeat:",
+        "btnSyncCustomers",
+        "customersSyncStatus",
+        "☁️ Sincronizar Clientes y Sucursales",
+        "⏳ Sincronizando clientes...",
+        (d) => `Clientes sincronizados: ${d.customersSynced} · Sucursales: ${d.addressesSynced}`
+      );
+      if (data) {
+        await loadCustomersCache();
+      }
+    }
+
+    async function syncProductsFromRackbeat() {
+      const data = await syncRackbeatCache(
+        "syncProducts",
+        "Ingresa el PIN de administrador para sincronizar productos desde Rackbeat:",
+        "btnSyncProducts",
+        "productsSyncStatus",
+        "📦 Sincronizar Productos",
+        "⏳ Sincronizando productos...",
+        (d) => `Productos sincronizados: ${d.syncedCount} · ${d.syncedAt ? new Date(d.syncedAt).toLocaleString() : "listo"}`
+      );
+      if (data) {
+        try {
+          const catRes = await fetch(`${APPS_SCRIPT_WEB_APP_URL}?action=catalog`);
+          const catData = JSON.parse(await catRes.text());
+          if (catData && catData.success && Array.isArray(catData.products)) {
+            productsCache = catData.products;
+          }
+        } catch (e) {}
       }
     }
 
