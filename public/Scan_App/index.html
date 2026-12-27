@@ -86,6 +86,47 @@
     .btn-danger { background-color: #dc2626; }
     .hidden { display: none !important; }
 
+    .search-wrap {
+      position: relative;
+      margin-bottom: 10px;
+    }
+    .search-wrap input {
+      padding-right: 54px;
+      margin-bottom: 0;
+    }
+    .search-clear-btn {
+      position: absolute;
+      right: 0;
+      top: 0;
+      width: 48px;
+      height: 100%;
+      padding: 0;
+      margin: 0;
+      font-size: 20px;
+      border-radius: 0 8px 8px 0;
+    }
+    .suggestions-box {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: calc(100% + 2px);
+      z-index: 500;
+      background: #ffffff;
+      border: 1px solid #94a3b8;
+      border-radius: 8px;
+      max-height: 260px;
+      overflow-y: auto;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+    }
+    .suggestion-item {
+      padding: 12px;
+      border-bottom: 1px solid #e2e8f0;
+      cursor: pointer;
+      font-size: 16px;
+    }
+    .suggestion-item:last-child { border-bottom: none; }
+    .suggestion-item:hover { background-color: #eff6ff; }
+
     .product-item {
       border-left: 6px solid #cbd5e1;
       background: white;
@@ -198,10 +239,25 @@
         <div id="customersSyncStatus" class="meta-note">Cargando caché de clientes...</div>
         <div id="productsSyncStatus" class="meta-note hidden">Catálogo de productos: pendiente de sincronizar en esta sesión.</div>
 
-        <label>Cliente (Rackbeat):</label>
-        <select id="customerSelect" onchange="onCustomerChange()">
-          <option value="">-- Selecciona un cliente --</option>
-        </select>
+        <label>Cliente (buscar por número, nombre o sucursal):</label>
+        <div class="search-wrap">
+          <input
+            type="text"
+            id="customerSearchInput"
+            placeholder="Escribe para buscar (ej. 263 o Casa Antonio)..."
+            autocomplete="off"
+            oninput="onCustomerSearchInput()"
+            onfocus="onCustomerSearchInput()"
+          >
+          <button
+            type="button"
+            class="btn-secondary search-clear-btn"
+            onclick="clearCustomerSelection()"
+            title="Limpiar selección"
+          >×</button>
+          <div id="customerSuggestions" class="suggestions-box hidden"></div>
+        </div>
+        <input type="hidden" id="customerSelect" value="">
 
         <div id="addressGroup" class="hidden">
           <label>Sucursal / Delivery Address:</label>
@@ -319,6 +375,15 @@ Mozzarella fresca
       }
     });
 
+    document.addEventListener("click", (e) => {
+      const box = document.getElementById("customerSuggestions");
+      const input = document.getElementById("customerSearchInput");
+      if (!box || !input) return;
+      if (!box.contains(e.target) && e.target !== input) {
+        box.classList.add("hidden");
+      }
+    });
+
     function showLoginView() {
       document.getElementById("viewApp").classList.add("hidden");
       document.getElementById("viewLogin").classList.remove("hidden");
@@ -395,7 +460,6 @@ Mozzarella fresca
 
     async function loadCustomersCache() {
       const statusEl = document.getElementById("customersSyncStatus");
-      const selectEl = document.getElementById("customerSelect");
       statusEl.textContent = "Cargando clientes desde caché...";
 
       try {
@@ -406,15 +470,6 @@ Mozzarella fresca
         }
 
         customersCache = Array.isArray(data.customers) ? data.customers : [];
-        selectEl.innerHTML = `<option value="">-- Selecciona un cliente (${customersCache.length}) --</option>`;
-
-        customersCache.forEach((c) => {
-          const opt = document.createElement("option");
-          opt.value = String(c.customerNo);
-          opt.textContent = `${c.customerNo} — ${c.customerName}`;
-          selectEl.appendChild(opt);
-        });
-
         const updatedTxt = data.updatedAt
           ? `Última sync: ${new Date(data.updatedAt).toLocaleString()}`
           : "Sin sincronizar aún";
@@ -422,6 +477,77 @@ Mozzarella fresca
       } catch (err) {
         statusEl.textContent = `Error cargando clientes: ${err.message || err}`;
       }
+    }
+
+    function normalizeSearchText_(str) {
+      return String(str || "")
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .trim();
+    }
+
+    function onCustomerSearchInput() {
+      const q = normalizeSearchText_(document.getElementById("customerSearchInput").value);
+      const box = document.getElementById("customerSuggestions");
+
+      document.getElementById("customerSelect").value = "";
+      document.getElementById("addressGroup").classList.add("hidden");
+
+      const matches = customersCache.filter((c) => {
+        if (!q) return true;
+        const noMatch = normalizeSearchText_(c.customerNo).includes(q);
+        const nameMatch = normalizeSearchText_(c.customerName).includes(q);
+        const addrMatch = Array.isArray(c.addresses) && c.addresses.some((a) =>
+          normalizeSearchText_(a.addressName).includes(q)
+        );
+        return noMatch || nameMatch || addrMatch;
+      }).slice(0, 30);
+
+      if (!matches.length) {
+        box.innerHTML = `<div class="suggestion-item" style="color:#64748b; cursor:default;">Sin coincidencias.</div>`;
+        box.classList.remove("hidden");
+        return;
+      }
+
+      box.innerHTML = matches.map((c) => {
+        const addrCount = Array.isArray(c.addresses) ? c.addresses.length : 0;
+        const addrHint = addrCount >= 2
+          ? ` <small style="color:#2563eb;">(${addrCount} sucursales)</small>`
+          : "";
+        return `
+          <div class="suggestion-item" onclick="selectCustomerFromSearch('${escapeHtml(String(c.customerNo))}')">
+            <b>${escapeHtml(String(c.customerNo))}</b> — ${escapeHtml(c.customerName)}${addrHint}
+          </div>
+        `;
+      }).join("");
+
+      box.classList.remove("hidden");
+    }
+
+    function selectCustomerFromSearch(customerNo) {
+      const customer = customersCache.find((c) => String(c.customerNo) === String(customerNo));
+      if (!customer) return;
+
+      document.getElementById("customerSelect").value = String(customer.customerNo);
+      document.getElementById("customerSearchInput").value = `${customer.customerNo} — ${customer.customerName}`;
+      document.getElementById("customerSuggestions").classList.add("hidden");
+      onCustomerChange();
+    }
+
+    function clearCustomerSelection() {
+      document.getElementById("customerSelect").value = "";
+      document.getElementById("customerSearchInput").value = "";
+      document.getElementById("customerSuggestions").classList.add("hidden");
+      document.getElementById("addressGroup").classList.add("hidden");
+      document.getElementById("clientRef").value = "";
+      selectedCustomerMeta = {
+        customerNo: "",
+        customerName: "",
+        addressId: "",
+        addressName: "",
+        displayLabel: ""
+      };
     }
 
     async function syncRackbeatCache(actionName, btnId, statusId, labelDefault, labelBusy, formatSuccess) {
@@ -469,7 +595,10 @@ Mozzarella fresca
         "⏳ Sincronizando clientes...",
         (d) => `Clientes sincronizados: ${d.customersSynced} · Sucursales: ${d.addressesSynced}`
       );
-      if (data) await loadCustomersCache();
+      if (data) {
+        clearCustomerSelection();
+        await loadCustomersCache();
+      }
     }
 
     async function syncProductsFromRackbeat() {
@@ -606,7 +735,7 @@ Mozzarella fresca
       const customer = customersCache.find((c) => String(c.customerNo) === String(customerNo));
       const addresses = customer && Array.isArray(customer.addresses) ? customer.addresses : [];
 
-      if (!customerNo) { alert("Selecciona un cliente antes de cargar el pedido."); return; }
+      if (!customerNo) { alert("Selecciona un cliente de la lista antes de cargar el pedido."); return; }
       if (addresses.length >= 2 && !document.getElementById("addressSelect").value) {
         alert("Este cliente tiene varias sucursales. Selecciona una delivery address.");
         return;
