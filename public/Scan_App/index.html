@@ -156,6 +156,7 @@
       <div class="topbar-actions">
         <button type="button" id="btnGoBoard" class="btn-secondary" onclick="openOrdersBoard()">📋 Órdenes</button>
         <button type="button" id="btnGoCreate" class="hidden" onclick="openCreateOrderView()">➕ Nueva Orden</button>
+        <button type="button" id="btnGoMapping" class="btn-secondary hidden" onclick="openMappingView()">🧩 Mapeo GTIN</button>
         <button type="button" class="btn-danger" onclick="logout()">Salir</button>
       </div>
     </div>
@@ -242,6 +243,41 @@ Mozzarella fresca
       </button>
       <button type="button" class="btn-secondary" onclick="openOrdersBoard()">⬅ Volver al Tablero</button>
     </div>
+
+    <!-- VISTA MAPEO GTIN -->
+    <div id="viewMapping" class="hidden">
+      <h2>🧩 Mapeo GTIN → Rackbeat</h2>
+      <div class="card">
+        <div id="mappingSummary" class="meta-note">Cargando códigos pendientes...</div>
+        <div id="unmappedList"></div>
+        <button type="button" class="btn-secondary" onclick="openOrdersBoard()">⬅ Volver al Tablero</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL MAPEAR CÓDIGO -->
+  <div id="modalMapBarcode" class="modal-backdrop hidden">
+    <div class="card" style="max-width: 600px; margin: 10px auto;">
+      <h3>🔗 Mapear Código</h3>
+      <div id="mapBarcodeDisplay" style="font-weight:bold; color:#2563eb; font-size:20px; text-align:center;"></div>
+      <div id="mapSampleText" class="meta-note" style="text-align:center;"></div>
+
+      <label>Buscar producto en Rackbeat (Item_No o Nombre):</label>
+      <input type="text" id="mapProductSearch" placeholder="Ej. 814 o SEMOLA" oninput="renderMapProductOptions()">
+      <select id="mapProductSelect"></select>
+
+      <label>Factor de empaque (Pack_Qty — ej. 1 unidad, 10 en caja):</label>
+      <input type="number" id="mapPackQty" value="1" min="0.01" step="0.01">
+
+      <label>Tipo de registro:</label>
+      <select id="mapEntryType">
+        <option value="quantity">Por Unidades (PC / STK)</option>
+        <option value="weight">Por Peso (KG)</option>
+      </select>
+
+      <button type="button" class="btn-success" id="btnSaveMapping" onclick="submitBarcodeMapping()">💾 Guardar en Barcode_Map</button>
+      <button type="button" class="btn-danger" onclick="closeMapBarcodeModal()">Cancelar</button>
+    </div>
   </div>
 
   <!-- MODAL MODIFICAR ORDEN (ADMIN / TEAM LEADER) -->
@@ -306,6 +342,8 @@ Mozzarella fresca
     let customersCache = [];
     let productsCache = [];
     let ordersCache = [];
+    let unmappedCache = [];
+    let mappingTargetBarcode = "";
     let editingOrderObj = null;
 
     let selectedCustomerMeta = { customerNo: "", customerName: "", addressId: "", addressName: "", displayLabel: "" };
@@ -395,6 +433,7 @@ Mozzarella fresca
       document.getElementById("adminSyncBox").classList.toggle("hidden", !isAdmin);
       document.getElementById("productsSyncStatus").classList.toggle("hidden", !isAdmin);
       document.getElementById("btnGoCreate").classList.toggle("hidden", !canCreate);
+      document.getElementById("btnGoMapping").classList.toggle("hidden", !canCreate);
 
       openOrdersBoard();
       if (canCreate) loadCustomersCache();
@@ -403,6 +442,7 @@ Mozzarella fresca
     function openOrdersBoard() {
       document.getElementById("viewAdmin").classList.add("hidden");
       document.getElementById("viewWorker").classList.add("hidden");
+      document.getElementById("viewMapping").classList.add("hidden");
       document.getElementById("viewBoard").classList.remove("hidden");
       loadOrdersBoard();
     }
@@ -411,8 +451,131 @@ Mozzarella fresca
       if (!isAdminOrLeader()) return;
       document.getElementById("viewBoard").classList.add("hidden");
       document.getElementById("viewWorker").classList.add("hidden");
+      document.getElementById("viewMapping").classList.add("hidden");
       document.getElementById("viewAdmin").classList.remove("hidden");
       if (!customersCache.length) loadCustomersCache();
+    }
+
+    function openMappingView() {
+      if (!isAdminOrLeader()) return;
+      document.getElementById("viewBoard").classList.add("hidden");
+      document.getElementById("viewAdmin").classList.add("hidden");
+      document.getElementById("viewWorker").classList.add("hidden");
+      document.getElementById("viewMapping").classList.remove("hidden");
+      loadMappingWorkspace();
+    }
+
+    async function loadMappingWorkspace() {
+      const sumEl = document.getElementById("mappingSummary");
+      sumEl.textContent = "Cargando catálogo y códigos sin mapear...";
+      try {
+        const [catRes, unmRes] = await Promise.all([
+          fetch(`${APPS_SCRIPT_WEB_APP_URL}?action=catalog`),
+          fetch(`${APPS_SCRIPT_WEB_APP_URL}?action=unmapped`)
+        ]);
+        const catData = JSON.parse(await catRes.text());
+        const unmData = JSON.parse(await unmRes.text());
+
+        if (catData && catData.success && Array.isArray(catData.products)) {
+          productsCache = catData.products;
+        }
+        unmappedCache = (unmData && unmData.success && Array.isArray(unmData.unmapped)) ? unmData.unmapped : [];
+
+        sumEl.textContent = `Pendientes: ${unmappedCache.length} · Mapeados: ${unmData.mappedCount || 0} · Productos en caché: ${productsCache.length}`;
+        renderUnmappedList();
+      } catch (err) {
+        sumEl.textContent = `Error: ${err.message || err}`;
+      }
+    }
+
+    function renderUnmappedList() {
+      const el = document.getElementById("unmappedList");
+      if (!unmappedCache.length) {
+        el.innerHTML = `<p class="meta-note" style="text-align:center;">¡Todo mapeado! No hay códigos escaneados pendientes.</p>`;
+        return;
+      }
+      el.innerHTML = unmappedCache.map((u) => `
+        <div class="order-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <b>${escapeHtml(u.barcode)}</b>
+            <span class="badge warn">${u.occurrences}x escaneado</span>
+          </div>
+          <div class="order-meta">
+            Ejemplo: <b>${escapeHtml(u.sampleProduct || "—")}</b> · ${escapeHtml(u.sampleClient || "")}
+          </div>
+          <button type="button" class="btn-success" onclick="openMapBarcodeModal('${escapeHtml(u.barcode)}')">
+            🔗 Mapear a Rackbeat
+          </button>
+        </div>
+      `).join("");
+    }
+
+    function openMapBarcodeModal(barcode) {
+      const item = unmappedCache.find(x => x.barcode === barcode);
+      mappingTargetBarcode = barcode;
+      document.getElementById("mapBarcodeDisplay").textContent = barcode;
+      document.getElementById("mapSampleText").textContent = item ? `Producto visto: ${item.sampleProduct} (${item.sampleClient})` : "";
+      document.getElementById("mapProductSearch").value = "";
+      document.getElementById("mapPackQty").value = "1";
+      document.getElementById("mapEntryType").value = "quantity";
+      renderMapProductOptions();
+      document.getElementById("modalMapBarcode").classList.remove("hidden");
+    }
+
+    function closeMapBarcodeModal() {
+      mappingTargetBarcode = "";
+      document.getElementById("modalMapBarcode").classList.add("hidden");
+    }
+
+    function renderMapProductOptions() {
+      const q = normalizeSearchText_(document.getElementById("mapProductSearch").value);
+      const sel = document.getElementById("mapProductSelect");
+      const filtered = productsCache.filter(p => {
+        if (!q) return true;
+        return normalizeSearchText_(p.itemNo).includes(q) || normalizeSearchText_(p.name).includes(q);
+      }).slice(0, 100);
+
+      sel.innerHTML = filtered.map(p =>
+        `<option value="${escapeHtml(p.itemNo)}" data-name="${escapeHtml(p.name)}" data-unit="${escapeHtml(p.unit)}">${escapeHtml(p.itemNo)} — ${escapeHtml(p.name)} (${escapeHtml(p.unit || "—")})</option>`
+      ).join("");
+
+      const firstUnit = (filtered[0] && filtered[0].unit || "").toUpperCase();
+      if (firstUnit === "KG") document.getElementById("mapEntryType").value = "weight";
+    }
+
+    async function submitBarcodeMapping() {
+      const sel = document.getElementById("mapProductSelect");
+      const opt = sel.options[sel.selectedIndex];
+      if (!mappingTargetBarcode || !opt) { alert("Selecciona un producto de Rackbeat."); return; }
+
+      const btn = document.getElementById("btnSaveMapping");
+      btn.disabled = true;
+      btn.textContent = "⏳ Guardando...";
+      try {
+        const res = JSON.parse(await (await fetch(APPS_SCRIPT_WEB_APP_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            action: "saveMapping",
+            pin: currentSession.pin,
+            barcode: mappingTargetBarcode,
+            rackbeatItemNo: opt.value,
+            productName: opt.getAttribute("data-name") || "",
+            packQty: Number(document.getElementById("mapPackQty").value) || 1,
+            entryType: document.getElementById("mapEntryType").value
+          })
+        })).text());
+        if (!res || !res.success) throw new Error(res && res.message ? res.message : "No se pudo guardar el mapeo.");
+
+        closeMapBarcodeModal();
+        alert("✅ Mapeo guardado en Barcode_Map.");
+        loadMappingWorkspace();
+      } catch (err) {
+        alert("Error: " + (err.message || err));
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "💾 Guardar en Barcode_Map";
+      }
     }
 
     async function loadOrdersBoard() {
@@ -674,6 +837,7 @@ Mozzarella fresca
 
         document.getElementById("viewBoard").classList.add("hidden");
         document.getElementById("viewAdmin").classList.add("hidden");
+        document.getElementById("viewMapping").classList.add("hidden");
         document.getElementById("viewWorker").classList.remove("hidden");
       } catch (err) {
         alert("Error al abrir la orden: " + (err.message || err));
