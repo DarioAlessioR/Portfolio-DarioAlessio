@@ -42,6 +42,24 @@
 
     .meta-note { font-size: 13px; color: #475569; margin-top: -4px; margin-bottom: 10px; }
 
+    .progress-wrap {
+      width: 100%;
+      height: 12px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 6px 0 8px;
+      border: 1px solid #cbd5e1;
+    }
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: #2563eb;
+      transition: width 0.35s ease, background-color 0.35s ease;
+    }
+    .progress-bar.is-done { background: #16a34a; }
+    .progress-bar.is-error { background: #dc2626; }
+
     label { font-weight: bold; display: block; margin-bottom: 6px; margin-top: 10px; }
     input, textarea, button, select {
       width: 100%;
@@ -172,9 +190,18 @@
           <button type="button" class="btn-secondary" id="btnSyncProducts" onclick="syncProductsFromRackbeat()">
             📦 Sincronizar Productos
           </button>
+          <button type="button" class="btn-secondary" id="btnSyncCustomerPrices" onclick="syncCustomerPricesFromRackbeat()">
+            💶 Sincronizar Precios Especiales
+          </button>
         </div>
         <div id="customersSyncStatus" class="meta-note"></div>
         <div id="productsSyncStatus" class="meta-note hidden">Catálogo de productos: pendiente de sincronizar en esta sesión.</div>
+        <div id="pricesSyncWrap" class="hidden">
+          <div class="progress-wrap">
+            <div id="pricesSyncProgressBar" class="progress-bar"></div>
+          </div>
+          <div id="pricesSyncStatusText" class="meta-note">Precios especiales: sin sincronizar.</div>
+        </div>
         <div id="ordersListStatus" class="meta-note">Cargando órdenes...</div>
         <div id="ordersList"></div>
       </div>
@@ -345,6 +372,7 @@ Mozzarella fresca
     let unmappedCache = [];
     let mappingTargetBarcode = "";
     let editingOrderObj = null;
+    let pricesSyncPollTimer = null;
 
     let selectedCustomerMeta = { customerNo: "", customerName: "", addressId: "", addressName: "", displayLabel: "" };
     let activeOrderId = "";
@@ -378,6 +406,7 @@ Mozzarella fresca
     }
 
     function showLoginView() {
+      stopPricesSyncPolling();
       document.getElementById("viewApp").classList.add("hidden");
       document.getElementById("viewLogin").classList.remove("hidden");
       document.getElementById("loginPinInput").value = "";
@@ -414,6 +443,7 @@ Mozzarella fresca
     }
 
     function logout() {
+      stopPricesSyncPolling();
       currentSession = null;
       sessionStorage.removeItem(SESSION_KEY);
       currentOrder = [];
@@ -432,11 +462,13 @@ Mozzarella fresca
 
       document.getElementById("adminSyncBox").classList.toggle("hidden", !isAdmin);
       document.getElementById("productsSyncStatus").classList.toggle("hidden", !isAdmin);
+      document.getElementById("pricesSyncWrap").classList.toggle("hidden", !isAdmin);
       document.getElementById("btnGoCreate").classList.toggle("hidden", !canCreate);
       document.getElementById("btnGoMapping").classList.toggle("hidden", !canCreate);
 
       openOrdersBoard();
       if (canCreate) loadCustomersCache();
+      if (isAdmin) pollCustomerPricesSyncStatus(true);
     }
 
     function openOrdersBoard() {
@@ -445,6 +477,9 @@ Mozzarella fresca
       document.getElementById("viewMapping").classList.add("hidden");
       document.getElementById("viewBoard").classList.remove("hidden");
       loadOrdersBoard();
+      if (currentSession && currentSession.role === "Administrador") {
+        pollCustomerPricesSyncStatus(true);
+      }
     }
 
     function openCreateOrderView() {
@@ -463,6 +498,101 @@ Mozzarella fresca
       document.getElementById("viewWorker").classList.add("hidden");
       document.getElementById("viewMapping").classList.remove("hidden");
       loadMappingWorkspace();
+    }
+
+    function stopPricesSyncPolling() {
+      if (pricesSyncPollTimer) {
+        clearTimeout(pricesSyncPollTimer);
+        pricesSyncPollTimer = null;
+      }
+    }
+
+    function renderPricesSyncStatus(state) {
+      const wrap = document.getElementById("pricesSyncWrap");
+      const bar = document.getElementById("pricesSyncProgressBar");
+      const text = document.getElementById("pricesSyncStatusText");
+      const btn = document.getElementById("btnSyncCustomerPrices");
+      if (!wrap || !bar || !text) return;
+
+      const status = (state && state.status) || "idle";
+      const nextIndex = Number(state && state.nextIndex || 0) || 0;
+      const total = Number(state && state.totalCustomers || 0) || 0;
+      const rows = Number(state && state.rowsCollected || 0) || 0;
+
+      bar.classList.remove("is-done", "is-error");
+
+      if (status === "running") {
+        const pct = total > 0 ? Math.min(100, Math.round((nextIndex / total) * 100)) : 5;
+        bar.style.width = `${pct}%`;
+        text.textContent = `Precios especiales: sincronizando lotes (${nextIndex}/${total} clientes · ${pct}%) · ${rows} excepciones guardadas...`;
+        if (btn) { btn.disabled = true; btn.textContent = "⏳ Sincronizando Precios..."; }
+      } else if (status === "completed") {
+        bar.style.width = "100%";
+        bar.classList.add("is-done");
+        const fin = state.finishedAt ? new Date(state.finishedAt).toLocaleString() : "";
+        text.textContent = `Precios especiales: completado (${total} clientes · ${rows} excepciones)${fin ? ` · ${fin}` : ""}`;
+        if (btn) { btn.disabled = false; btn.textContent = "💶 Sincronizar Precios Especiales"; }
+      } else if (status === "error") {
+        const pct = total > 0 ? Math.min(100, Math.round((nextIndex / total) * 100)) : 100;
+        bar.style.width = `${pct}%`;
+        bar.classList.add("is-error");
+        text.textContent = `Precios especiales: error — ${state.lastError || state.message || "revisa los activadores en Apps Script."}`;
+        if (btn) { btn.disabled = false; btn.textContent = "💶 Sincronizar Precios Especiales"; }
+      } else {
+        bar.style.width = "0%";
+        text.textContent = "Precios especiales: sin sincronizar en esta sesión.";
+        if (btn) { btn.disabled = false; btn.textContent = "💶 Sincronizar Precios Especiales"; }
+      }
+    }
+
+    async function pollCustomerPricesSyncStatus(scheduleNextIfRunning) {
+      stopPricesSyncPolling();
+      try {
+        const res = await fetch(`${APPS_SCRIPT_WEB_APP_URL}?action=customerPricesSyncStatus`);
+        const data = JSON.parse(await res.text());
+        if (!data || !data.success) return;
+
+        renderPricesSyncStatus(data);
+
+        if (scheduleNextIfRunning && data.status === "running") {
+          pricesSyncPollTimer = setTimeout(() => pollCustomerPricesSyncStatus(true), 15000);
+        }
+      } catch (e) {}
+    }
+
+    async function syncCustomerPricesFromRackbeat() {
+      if (!currentSession || currentSession.role !== "Administrador") {
+        alert("Solo Administrador puede sincronizar precios especiales.");
+        return;
+      }
+      const btn = document.getElementById("btnSyncCustomerPrices");
+      btn.disabled = true;
+      btn.textContent = "⏳ Iniciando lotes...";
+
+      try {
+        const res = await fetch(APPS_SCRIPT_WEB_APP_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action: "syncCustomerPrices", pin: currentSession.pin })
+        });
+        const data = JSON.parse(await res.text());
+        if (!data || !data.success) throw new Error(data && data.message ? data.message : "Error al iniciar sincronización.");
+
+        const state = data.state || { status: "running" };
+        renderPricesSyncStatus(state);
+
+        if (state.status === "running") {
+          alert("✅ Sincronización iniciada en lotes de 25 clientes. Continuará automáticamente en segundo plano.");
+          pricesSyncPollTimer = setTimeout(() => pollCustomerPricesSyncStatus(true), 15000);
+        } else if (state.status === "completed") {
+          alert(`✅ Sincronización completada (${state.rowsCollected || 0} excepciones guardadas).`);
+        }
+      } catch (err) {
+        renderPricesSyncStatus({ status: "error", lastError: err.message || String(err) });
+        alert("Error: " + (err.message || err));
+      } finally {
+        await pollCustomerPricesSyncStatus(true);
+      }
     }
 
     async function loadMappingWorkspace() {
@@ -944,12 +1074,13 @@ Mozzarella fresca
       btn.disabled = true;
       btn.textContent = "⏳ Enviando pedido...";
       try {
-        const res = JSON.parse(await (await fetch(APPS_SCRIPT_WEB_APP_URL, {
+        const res = await fetch(APPS_SCRIPT_WEB_APP_URL, {
           method: "POST",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
           body: JSON.stringify(payload)
-        })).text());
-        if (!res || !res.success) throw new Error(res && res.message ? res.message : "Error al guardar.");
+        });
+        const data = JSON.parse(await res.text());
+        if (!data || !data.success) throw new Error(data && data.message ? data.message : "Error al guardar.");
         alert("✅ Orden completada y guardada en Google Sheets.");
         activeOrderId = "";
         activeOrderStatus = "Pendiente";
