@@ -22,6 +22,26 @@
       box-shadow: 0 2px 5px rgba(0,0,0,0.05);
     }
 
+    .row-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .row-actions button {
+      flex: 1 1 180px;
+      font-size: 15px;
+      padding: 10px;
+      margin-bottom: 0;
+    }
+
+    .meta-note {
+      font-size: 13px;
+      color: #475569;
+      margin-top: -4px;
+      margin-bottom: 10px;
+    }
+
     label { font-weight: bold; display: block; margin-bottom: 6px; margin-top: 10px; }
     input, textarea, button, select {
       width: 100%;
@@ -74,7 +94,6 @@
     }
     .badge.success { background: #16a34a; }
 
-    /* Visor de cámara en vivo */
     #reader {
       width: 100%;
       min-height: 220px;
@@ -95,7 +114,6 @@
       margin-bottom: 10px;
     }
 
-    /* Caja de Consola de Diagnóstico */
     #debugBox {
       background: #0f172a;
       color: #38bdf8;
@@ -129,8 +147,30 @@
     <h2>📦 Scan App - Nuevo Pedido</h2>
 
     <div class="card">
-      <label>Nombre del Cliente / Referencia:</label>
-      <input type="text" id="clientRef" placeholder="Ej. Ristorante Italia">
+      <div class="row-actions">
+        <button type="button" class="btn-secondary" id="btnReloadCustomers" onclick="loadCustomersCache()">
+          ↻ Recargar Clientes
+        </button>
+        <button type="button" class="btn-secondary" id="btnSyncCustomers" onclick="syncCustomersFromRackbeat()">
+          ☁️ Sincronizar Rackbeat
+        </button>
+      </div>
+      <div id="customersSyncStatus" class="meta-note">Cargando caché de clientes...</div>
+
+      <label>Cliente (Rackbeat):</label>
+      <select id="customerSelect" onchange="onCustomerChange()">
+        <option value="">-- Selecciona un cliente --</option>
+      </select>
+
+      <div id="addressGroup" class="hidden">
+        <label>Sucursal / Delivery Address:</label>
+        <select id="addressSelect" onchange="updateCustomerPreview()">
+          <option value="">-- Selecciona una sucursal --</option>
+        </select>
+      </div>
+
+      <label>Referencia visible / Manual (opcional):</label>
+      <input type="text" id="clientRef" placeholder="Ej. Ristorante Italia — Sucursal Centro">
 
       <label>Pegar Lista de Productos (un producto por línea):</label>
       <textarea id="rawOrderList" rows="6" placeholder="Ejemplo:
@@ -154,22 +194,16 @@ Mozzarella fresca
 
   <!-- MODAL DE ESCANEO CON CONSOLA DE DIAGNÓSTICO -->
   <div id="viewScanner" class="hidden" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.92); z-index: 99999; padding: 15px; overflow-y: auto;">
-
     <div class="card" style="margin-top: 10px;">
       <h3 id="scanProductTitle" style="color:#2563eb;">Producto</h3>
 
-      <!-- Visor de cámara activa -->
       <div id="reader"></div>
-
-      <!-- Aviso visual de escaneo confirmado -->
       <div id="scanStatusBanner" class="hidden">✅ Código escaneado. Cámara pausada.</div>
 
-      <!-- Botón para reactivar cámara si se desea repetir lectura -->
       <button type="button" id="btnRescan" class="btn-secondary hidden" onclick="startCameraDiagnostic()">
         🔄 Volver a Escanear
       </button>
 
-      <!-- Consola de Diagnóstico de Errores -->
       <label style="margin-top:0;">📋 Diagnóstico de Sistema en Vivo:</label>
       <div id="debugBox">Iniciando diagnóstico...</div>
 
@@ -182,13 +216,11 @@ Mozzarella fresca
         <option value="weight">Por Peso Variable (Kg / Jamones, Quesos)</option>
       </select>
 
-      <!-- SECCIÓN UNIDADES -->
       <div id="secQuantity">
         <label>Cantidad:</label>
         <input type="number" id="inputQuantity" value="1" min="1">
       </div>
 
-      <!-- SECCIÓN PESOS -->
       <div id="secWeight" class="hidden">
         <label>Pesos de cada pieza (kg):</label>
         <div id="weightsContainer"></div>
@@ -199,12 +231,19 @@ Mozzarella fresca
       <button type="button" class="btn-success" onclick="saveItemData()">💾 Guardar Ítem</button>
       <button type="button" class="btn-danger" onclick="closeScannerModal()">Cancelar / Cerrar</button>
     </div>
-
   </div>
 
   <script>
-    // URL de implementación (/exec) de tu Web App de Google Apps Script
     const APPS_SCRIPT_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyzCm6VtU0kGOCqeeoaBgxiP6bynQhLrshLzpEH5bOD7NhLkqZIcbdsLyCUwz8rhQ/exec";
+
+    let customersCache = [];
+    let selectedCustomerMeta = {
+      customerNo: "",
+      customerName: "",
+      addressId: "",
+      addressName: "",
+      displayLabel: ""
+    };
 
     let currentOrder = [];
     let activeIndex = null;
@@ -212,17 +251,162 @@ Mozzarella fresca
     let scanLocked = false;
     let audioCtx = null;
 
-    // Desbloquea Web Audio API al tocar el botón de escanear (clave en iOS/Android)
+    document.addEventListener("DOMContentLoaded", () => {
+      loadCustomersCache();
+    });
+
+    async function loadCustomersCache() {
+      const statusEl = document.getElementById("customersSyncStatus");
+      const selectEl = document.getElementById("customerSelect");
+      statusEl.textContent = "Cargando clientes desde caché...";
+
+      try {
+        const res = await fetch(`${APPS_SCRIPT_WEB_APP_URL}?action=customers`);
+        const text = await res.text();
+        const data = JSON.parse(text);
+
+        if (!data || !data.success) {
+          throw new Error(data && data.message ? data.message : "No se pudo leer Customers_Cache.");
+        }
+
+        customersCache = Array.isArray(data.customers) ? data.customers : [];
+        selectEl.innerHTML = `<option value="">-- Selecciona un cliente (${customersCache.length}) --</option>`;
+
+        customersCache.forEach((c) => {
+          const opt = document.createElement("option");
+          opt.value = String(c.customerNo);
+          opt.textContent = `${c.customerNo} — ${c.customerName}`;
+          selectEl.appendChild(opt);
+        });
+
+        const updatedTxt = data.updatedAt
+          ? `Última sync: ${new Date(data.updatedAt).toLocaleString()}`
+          : "Sin sincronizar aún";
+        statusEl.textContent = `${customersCache.length} clientes disponibles · ${updatedTxt}`;
+      } catch (err) {
+        statusEl.textContent = `Error cargando clientes: ${err.message || err}`;
+      }
+    }
+
+    async function syncCustomersFromRackbeat() {
+      const pin = prompt("Ingresa el PIN de administrador para sincronizar clientes desde Rackbeat:");
+      if (pin === null) return;
+
+      const btn = document.getElementById("btnSyncCustomers");
+      const statusEl = document.getElementById("customersSyncStatus");
+      btn.disabled = true;
+      btn.textContent = "⏳ Sincronizando...";
+
+      try {
+        const res = await fetch(APPS_SCRIPT_WEB_APP_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action: "syncCustomers", pin: pin.trim() })
+        });
+        const text = await res.text();
+        const data = JSON.parse(text);
+
+        if (!data || !data.success) {
+          throw new Error(data && data.message ? data.message : "Error al sincronizar.");
+        }
+
+        alert(`✅ Sincronizados ${data.customersSynced} clientes y ${data.addressesSynced} direcciones.`);
+        await loadCustomersCache();
+      } catch (err) {
+        statusEl.textContent = `Error de sync: ${err.message || err}`;
+        alert("Error al sincronizar clientes: " + (err.message || err));
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "☁️ Sincronizar Rackbeat";
+      }
+    }
+
+    function onCustomerChange() {
+      const customerNo = document.getElementById("customerSelect").value;
+      const addressGroup = document.getElementById("addressGroup");
+      const addressSelect = document.getElementById("addressSelect");
+
+      addressSelect.innerHTML = `<option value="">-- Selecciona una sucursal --</option>`;
+
+      if (!customerNo) {
+        addressGroup.classList.add("hidden");
+        selectedCustomerMeta = {
+          customerNo: "",
+          customerName: "",
+          addressId: "",
+          addressName: "",
+          displayLabel: ""
+        };
+        return;
+      }
+
+      const customer = customersCache.find((c) => String(c.customerNo) === String(customerNo));
+      if (!customer) return;
+
+      const addresses = Array.isArray(customer.addresses) ? customer.addresses : [];
+
+      if (addresses.length >= 2) {
+        addresses.forEach((a) => {
+          const opt = document.createElement("option");
+          opt.value = String(a.addressId);
+          opt.textContent = a.addressName || `Dirección #${a.addressId}`;
+          addressSelect.appendChild(opt);
+        });
+        addressGroup.classList.remove("hidden");
+      } else {
+        addressGroup.classList.add("hidden");
+        if (addresses.length === 1) {
+          const opt = document.createElement("option");
+          opt.value = String(addresses[0].addressId);
+          opt.textContent = addresses[0].addressName || "";
+          opt.selected = true;
+          addressSelect.appendChild(opt);
+        }
+      }
+
+      updateCustomerPreview();
+    }
+
+    function updateCustomerPreview() {
+      const customerNo = document.getElementById("customerSelect").value;
+      const customer = customersCache.find((c) => String(c.customerNo) === String(customerNo));
+      if (!customer) return;
+
+      const addresses = Array.isArray(customer.addresses) ? customer.addresses : [];
+      const addressSelect = document.getElementById("addressSelect");
+      let addressId = "";
+      let addressName = "";
+
+      if (addresses.length >= 2) {
+        addressId = addressSelect.value;
+        const found = addresses.find((a) => String(a.addressId) === String(addressId));
+        addressName = found ? (found.addressName || "") : "";
+      } else if (addresses.length === 1) {
+        addressId = String(addresses[0].addressId);
+        addressName = addresses[0].addressName || "";
+      }
+
+      const displayLabel = addressName
+        ? `${customer.customerName} — ${addressName}`
+        : customer.customerName;
+
+      selectedCustomerMeta = {
+        customerNo: customer.customerNo,
+        customerName: customer.customerName,
+        addressId: addressId,
+        addressName: addressName,
+        displayLabel: displayLabel
+      };
+
+      document.getElementById("clientRef").value = displayLabel;
+    }
+
     function unlockAudio() {
       try {
         const AudioContextClass = window.AudioContext || window.webkitAudioContext;
         if (!AudioContextClass) return;
-        if (!audioCtx) {
-          audioCtx = new AudioContextClass();
-        }
-        if (audioCtx.state === "suspended") {
-          audioCtx.resume();
-        }
+        if (!audioCtx) audioCtx = new AudioContextClass();
+        if (audioCtx.state === "suspended") audioCtx.resume();
       } catch (e) {}
     }
 
@@ -236,7 +420,7 @@ Mozzarella fresca
 
         if (type === "ok") {
           osc.type = "sine";
-          osc.frequency.setValueAtTime(1046, audioCtx.currentTime); // Bip agudo claro
+          osc.frequency.setValueAtTime(1046, audioCtx.currentTime);
           gain.gain.setValueAtTime(0.18, audioCtx.currentTime);
           osc.connect(gain);
           gain.connect(audioCtx.destination);
@@ -251,9 +435,7 @@ Mozzarella fresca
           osc.start();
           osc.stop(audioCtx.currentTime + 0.22);
         }
-      } catch (e) {
-        // Nunca bloquear el escaneo si el dispositivo restringe audio
-      }
+      } catch (e) {}
     }
 
     function logDebug(msg, isError) {
@@ -275,18 +457,34 @@ Mozzarella fresca
         .replace(/"/g, "&quot;");
     }
 
-    // 1. Cargar Pedido
     function startOrderForWorker() {
-      const client = document.getElementById("clientRef").value.trim() || "Cliente sin nombre";
-      const rawText = document.getElementById("rawOrderList").value.trim();
+      const customerNo = document.getElementById("customerSelect").value;
+      const customer = customersCache.find((c) => String(c.customerNo) === String(customerNo));
+      const addresses = customer && Array.isArray(customer.addresses) ? customer.addresses : [];
 
+      if (!customerNo) {
+        alert("Selecciona un cliente antes de cargar el pedido.");
+        return;
+      }
+
+      if (addresses.length >= 2 && !document.getElementById("addressSelect").value) {
+        alert("Este cliente tiene varias sucursales. Selecciona una delivery address.");
+        return;
+      }
+
+      updateCustomerPreview();
+
+      const client = document.getElementById("clientRef").value.trim()
+        || selectedCustomerMeta.displayLabel
+        || "Cliente sin nombre";
+
+      const rawText = document.getElementById("rawOrderList").value.trim();
       if (!rawText) {
         alert("Por favor, ingresa al menos un producto.");
         return;
       }
 
       const lines = rawText.split("\n").map(l => l.trim()).filter(l => l.length > 0);
-
       currentOrder = lines.map(line => ({
         originalText: line,
         barcode: "",
@@ -304,25 +502,21 @@ Mozzarella fresca
       document.getElementById("viewWorker").classList.remove("hidden");
     }
 
-    // 2. Renderizar Lista
     function renderProductList() {
       const container = document.getElementById("productList");
       let html = "";
 
       currentOrder.forEach((item, index) => {
         const isDone = item.completed;
-
         html += `
           <div class="product-item ${isDone ? 'completed' : ''}">
             <div class="product-title">${escapeHtml(item.originalText)}</div>
-
             <div>
               ${isDone ? `<span class="badge success">✓ Registrado</span>` : `<span class="badge">Pendiente</span>`}
               ${item.barcode ? `<small style="display:block; margin-top:5px; color:#475569;">Cód: <b>${escapeHtml(item.barcode)}</b></small>` : ''}
               ${isDone && item.entryType === 'quantity' ? `<small style="display:block; color:#0284c7;">Cantidad: <b>${item.quantity}</b></small>` : ''}
               ${isDone && item.entryType === 'weight' ? `<small style="display:block; color:#0284c7;">Pesos: <b>${item.weights.join(' kg, ')} kg</b> (Total: ${item.totalWeight} kg)</small>` : ''}
             </div>
-
             <button type="button" style="margin-top:10px;" onclick="openScannerModal(${index})">
               ${isDone ? '✏️ Modificar / Volver a Escanear' : '📷 Escanear y Registrar'}
             </button>
@@ -333,14 +527,12 @@ Mozzarella fresca
       container.innerHTML = html;
     }
 
-    // 3. Abrir Modal e iniciar cámara
     async function openScannerModal(index) {
-      unlockAudio(); // Prepara el audio con el gesto del usuario
+      unlockAudio();
       activeIndex = index;
       scanLocked = false;
 
       const item = currentOrder[index];
-
       document.getElementById("scanProductTitle").innerText = item.originalText;
       document.getElementById("scannedBarcode").value = item.barcode || "";
       document.getElementById("entryType").value = item.entryType || "quantity";
@@ -357,11 +549,9 @@ Mozzarella fresca
 
       toggleEntryType();
       document.getElementById("viewScanner").classList.remove("hidden");
-
       await startCameraDiagnostic();
     }
 
-    // ESCANEO CON DETECCIÓN ÚNICA + BEEP + PAUSA AUTOMÁTICA
     async function startCameraDiagnostic() {
       unlockAudio();
       scanLocked = false;
@@ -372,18 +562,13 @@ Mozzarella fresca
       clearDebug();
       logDebug("🔍 INICIANDO CÁMARA...");
 
-      logDebug("Contexto seguro (HTTPS): " + (window.isSecureContext ? "SÍ ✅" : "NO ❌"));
-      logDebug("En iframe: " + (window.self !== window.top ? "SÍ ⚠️" : "NO ✅"));
-
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         logDebug("❌ ERROR: navigator.mediaDevices no disponible.", true);
         return;
       }
 
       try {
-        logDebug("Solicitando permiso de cámara...");
         const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
-        logDebug("✅ Permiso concedido.");
         stream.getTracks().forEach(track => track.stop());
       } catch (err) {
         logDebug("❌ ERROR getUserMedia: " + err.name + " - " + err.message, true);
@@ -425,7 +610,6 @@ Mozzarella fresca
 
             logDebug("🎉 Código detectado: " + decodedText);
 
-            // Detiene la cámara tras la primera lectura exitosa
             await stopLiveCamera();
             document.getElementById("reader").classList.add("hidden");
             document.getElementById("scanStatusBanner").innerText = "✅ Escaneado: " + decodedText;
@@ -515,14 +699,13 @@ Mozzarella fresca
     }
 
     async function finishAndSendOrder() {
-      if (!APPS_SCRIPT_WEB_APP_URL || APPS_SCRIPT_WEB_APP_URL.indexOf("PEGA_AQUI") === 0) {
-        alert("Primero configura APPS_SCRIPT_WEB_APP_URL en index.html.");
-        return;
-      }
-
-      const clientRef = document.getElementById("clientRef").value.trim();
+      const clientRef = document.getElementById("clientRef").value.trim() || selectedCustomerMeta.displayLabel;
       const payload = {
         clientRef: clientRef,
+        customerNo: selectedCustomerMeta.customerNo,
+        customerName: selectedCustomerMeta.customerName,
+        addressId: selectedCustomerMeta.addressId,
+        addressName: selectedCustomerMeta.addressName,
         items: currentOrder
       };
 
@@ -540,12 +723,7 @@ Mozzarella fresca
         });
 
         const text = await response.text();
-        let res = null;
-        try {
-          res = JSON.parse(text);
-        } catch (parseErr) {
-          throw new Error("Respuesta no JSON de Apps Script: " + text.slice(0, 180));
-        }
+        const res = JSON.parse(text);
 
         if (res && res.success) {
           alert("✅ Pedido guardado con éxito en Google Sheets.");
