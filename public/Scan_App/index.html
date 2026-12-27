@@ -85,7 +85,7 @@
       background: #fff;
     }
     .order-card.status-en-proceso { border-left-color: #d97706; background: #fffbeb; }
-    .order-card.status-completada { border-left-color: #16a34a; background: #f0fdf4; opacity: 0.9; }
+    .order-card.status-completada { border-left-color: #16a34a; background: #f0fdf4; opacity: 0.95; }
     .order-meta { font-size: 14px; color: #475569; margin: 6px 0 10px; }
     .order-btns { display: flex; gap: 8px; flex-wrap: wrap; }
     .order-btns button { flex: 1 1 120px; font-size: 15px; padding: 10px; margin-bottom: 0; }
@@ -218,7 +218,7 @@ Mozzarella fresca
       </div>
     </div>
 
-    <!-- COMPLETAR ORDEN EN ALMACÉN -->
+    <!-- COMPLETAR / EDITAR ORDEN EN ALMACÉN -->
     <div id="viewWorker" class="hidden">
       <h3 id="workerClientHeader">Pedido: </h3>
       <div id="workerOrderMeta" class="meta-note" style="text-align:center;"></div>
@@ -233,7 +233,11 @@ Mozzarella fresca
 
       <div id="productList"></div>
 
-      <button type="button" id="sendOrderBtn" class="btn-success" onclick="finishAndSendOrder()" style="font-size: 22px; padding: 18px; margin-top:15px;">
+      <button type="button" id="saveDraftOrderBtn" class="btn-warning" onclick="saveOrderChangesDraft()" style="font-size: 18px; padding: 14px; margin-top:10px;">
+        💾 Guardar cambios (sin cerrar)
+      </button>
+
+      <button type="button" id="sendOrderBtn" class="btn-success" onclick="finishAndSendOrder()" style="font-size: 22px; padding: 18px; margin-top:10px;">
         ✅ Finalizar y Enviar Pedido
       </button>
       <button type="button" class="btn-secondary" onclick="openOrdersBoard()">⬅ Volver al Tablero</button>
@@ -306,6 +310,7 @@ Mozzarella fresca
 
     let selectedCustomerMeta = { customerNo: "", customerName: "", addressId: "", addressName: "", displayLabel: "" };
     let activeOrderId = "";
+    let activeOrderStatus = "Pendiente";
     let activeOrderMeta = { customerNo: "", customerName: "", addressId: "", addressName: "", displayLabel: "" };
     let currentOrder = [];
     let activeIndex = null;
@@ -375,6 +380,7 @@ Mozzarella fresca
       sessionStorage.removeItem(SESSION_KEY);
       currentOrder = [];
       activeOrderId = "";
+      activeOrderStatus = "Pendiente";
       showLoginView();
     }
 
@@ -438,23 +444,30 @@ Mozzarella fresca
       const canManage = isAdminOrLeader();
       listEl.innerHTML = ordersCache.map((o) => {
         const statusLower = String(o.status || "Pendiente").toLowerCase();
-        const statusClass = statusLower === "completada" ? "status-completada" : (statusLower === "en proceso" ? "status-en-proceso" : "");
-        const badgeClass = statusLower === "completada" ? "success" : (statusLower === "en proceso" ? "warn" : "");
+        const statusClass = statusLower === "completada"
+          ? "status-completada"
+          : (statusLower === "en proceso" ? "status-en-proceso" : "");
+        const badgeClass = statusLower === "completada"
+          ? "success"
+          : (statusLower === "en proceso" ? "warn" : "");
         const dateStr = o.date ? new Date(o.date).toLocaleString() : "";
         const assignedTxt = o.assignedTo ? ` · Asignada a: <b>${escapeHtml(o.assignedTo)}</b>` : "";
 
-        const manageButtons = canManage && statusLower !== "completada"
+        const manageButtons = canManage
           ? `
-            <button type="button" class="btn-warning" onclick="openEditOrderModal('${escapeHtml(o.orderId)}')">✏️ Modificar</button>
+            ${statusLower !== "completada"
+              ? `<button type="button" class="btn-warning" onclick="openEditOrderModal('${escapeHtml(o.orderId)}')">✏️ Modificar</button>`
+              : ""}
             <button type="button" class="btn-danger" onclick="deleteOrderById('${escapeHtml(o.orderId)}')">🗑️ Eliminar</button>
           `
-          : (canManage
-            ? `<button type="button" class="btn-danger" onclick="deleteOrderById('${escapeHtml(o.orderId)}')">🗑️ Eliminar</button>`
-            : "");
-
-        const completeButton = statusLower !== "completada"
-          ? `<button type="button" class="btn-success" onclick="startCompletingOrder('${escapeHtml(o.orderId)}')">📷 Completar</button>`
           : "";
+
+        const completeLabel = statusLower === "completada" ? "✏️ Editar / Recompletar" : "📷 Completar";
+        const completeButton = `
+          <button type="button" class="btn-success" onclick="startCompletingOrder('${escapeHtml(o.orderId)}')">
+            ${completeLabel}
+          </button>
+        `;
 
         return `
           <div class="order-card ${statusClass}">
@@ -579,6 +592,7 @@ Mozzarella fresca
             action: "updateOrder",
             pin: currentSession.pin,
             orderId: editingOrderObj.orderId,
+            status: editingOrderObj.status,
             clientRef: document.getElementById("editClientRef").value.trim(),
             customerNo: editingOrderObj.customerNo,
             customerName: editingOrderObj.customerName,
@@ -621,6 +635,9 @@ Mozzarella fresca
       const order = ordersCache.find(o => o.orderId === orderId);
       if (!order) return;
 
+      const isAlreadyCompleted = String(order.status || "").toLowerCase() === "completada";
+      activeOrderStatus = order.status || "Pendiente";
+
       try {
         const res = await fetch(APPS_SCRIPT_WEB_APP_URL, {
           method: "POST",
@@ -628,7 +645,15 @@ Mozzarella fresca
           body: JSON.stringify({ action: "claimOrder", pin: currentSession.pin, orderId })
         });
         const data = JSON.parse(await res.text());
-        if (!data || !data.success) throw new Error(data && data.message ? data.message : "No se pudo tomar la orden.");
+
+        if (!data || !data.success) {
+          const msg = (data && data.message) ? String(data.message) : "No se pudo tomar la orden.";
+          if (!isAlreadyCompleted && msg.toLowerCase().indexOf("completada") === -1) {
+            throw new Error(msg);
+          }
+        } else if (data.status) {
+          activeOrderStatus = data.status;
+        }
 
         activeOrderId = order.orderId;
         activeOrderMeta = {
@@ -643,15 +668,54 @@ Mozzarella fresca
           : [];
 
         document.getElementById("workerClientHeader").textContent = "Pedido: " + activeOrderMeta.displayLabel;
-        document.getElementById("workerOrderMeta").textContent = `${activeOrderId} · En proceso por ${currentSession.name}`;
+        document.getElementById("workerOrderMeta").textContent =
+          `${activeOrderId} · Estado: ${activeOrderStatus} · Trabajando: ${currentSession.name}`;
         renderProductList();
 
         document.getElementById("viewBoard").classList.add("hidden");
         document.getElementById("viewAdmin").classList.add("hidden");
         document.getElementById("viewWorker").classList.remove("hidden");
       } catch (err) {
-        alert("Error al tomar la orden: " + (err.message || err));
+        alert("Error al abrir la orden: " + (err.message || err));
         loadOrdersBoard();
+      }
+    }
+
+    async function saveOrderChangesDraft() {
+      if (!activeOrderId) return;
+      if (!currentOrder.length) { alert("Agrega al menos un producto."); return; }
+
+      const btn = document.getElementById("saveDraftOrderBtn");
+      if (btn) { btn.disabled = true; btn.textContent = "⏳ Guardando cambios..."; }
+
+      try {
+        const res = await fetch(APPS_SCRIPT_WEB_APP_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            action: "updateOrder",
+            pin: currentSession.pin,
+            orderId: activeOrderId,
+            status: activeOrderStatus,
+            clientRef: activeOrderMeta.displayLabel,
+            customerNo: activeOrderMeta.customerNo,
+            customerName: activeOrderMeta.customerName,
+            addressId: activeOrderMeta.addressId,
+            addressName: activeOrderMeta.addressName,
+            items: currentOrder
+          })
+        });
+        const data = JSON.parse(await res.text());
+        if (!data || !data.success) throw new Error(data && data.message ? data.message : "No se pudieron guardar los cambios.");
+
+        if (data.status) activeOrderStatus = data.status;
+        document.getElementById("workerOrderMeta").textContent =
+          `${activeOrderId} · Estado: ${activeOrderStatus} · Guardado por ${currentSession.name}`;
+        alert("✅ Cambios guardados sin cerrar la orden.");
+      } catch (err) {
+        alert("Error al guardar: " + (err.message || err));
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "💾 Guardar cambios (sin cerrar)"; }
       }
     }
 
@@ -721,9 +785,10 @@ Mozzarella fresca
           headers: { "Content-Type": "text/plain;charset=utf-8" },
           body: JSON.stringify(payload)
         })).text());
-        if (!dataSafe(res)) throw new Error(res && res.message ? res.message : "Error al guardar.");
+        if (!res || !res.success) throw new Error(res && res.message ? res.message : "Error al guardar.");
         alert("✅ Orden completada y guardada en Google Sheets.");
         activeOrderId = "";
+        activeOrderStatus = "Pendiente";
         currentOrder = [];
         openOrdersBoard();
       } catch (err) {
@@ -733,8 +798,6 @@ Mozzarella fresca
         btn.textContent = "✅ Finalizar y Enviar Pedido";
       }
     }
-
-    function dataSafe(res) { return Boolean(res && res.success); }
 
     async function loadCustomersCache() {
       const statusEl = document.getElementById("customersSyncStatus");
@@ -935,16 +998,28 @@ Mozzarella fresca
       unlockAudio();
       activeIndex = index;
       scanLocked = false;
-      const item = currentOrder[index];
-      document.getElementById("scanProductTitle").innerText = item.originalText;
+
+      const item = currentOrder[index] || {};
+      const savedType = item.entryType === "weight" ? "weight" : "quantity";
+      const savedWeights = Array.isArray(item.weights)
+        ? item.weights.map(w => Number(w)).filter(w => !isNaN(w) && w > 0)
+        : [];
+
+      document.getElementById("scanProductTitle").innerText = item.originalText || "Producto";
       document.getElementById("scannedBarcode").value = item.barcode || "";
-      document.getElementById("entryType").value = item.entryType || "quantity";
+      document.getElementById("entryType").value = savedType;
       document.getElementById("inputQuantity").value = item.quantity || 1;
       document.getElementById("scanStatusBanner").classList.add("hidden");
       document.getElementById("btnRescan").classList.add("hidden");
-      document.getElementById("weightsContainer").innerHTML = "";
-      if (item.weights && item.weights.length > 0) item.weights.forEach(w => addWeightInput(w));
-      else addWeightInput();
+
+      const weightsContainer = document.getElementById("weightsContainer");
+      weightsContainer.innerHTML = "";
+      if (savedWeights.length > 0) {
+        savedWeights.forEach(w => addWeightInput(w));
+      } else {
+        addWeightInput("");
+      }
+
       toggleEntryType();
       document.getElementById("viewScanner").classList.remove("hidden");
       await startCameraDiagnostic();
@@ -1023,20 +1098,35 @@ Mozzarella fresca
     }
 
     async function saveItemData() {
+      if (activeIndex === null || !currentOrder[activeIndex]) return;
+
       const item = currentOrder[activeIndex];
-      item.barcode = document.getElementById("scannedBarcode").value.trim();
-      item.entryType = document.getElementById("entryType").value;
-      if (item.entryType === "quantity") {
-        item.quantity = Number(document.getElementById("inputQuantity").value) || 1;
-        item.weights = []; item.totalWeight = 0;
+      const barcode = document.getElementById("scannedBarcode").value.trim();
+      const entryType = document.getElementById("entryType").value === "weight" ? "weight" : "quantity";
+
+      item.barcode = barcode;
+      item.entryType = entryType;
+
+      if (entryType === "quantity") {
+        const qty = Number(document.getElementById("inputQuantity").value);
+        item.quantity = (!isNaN(qty) && qty > 0) ? qty : 1;
+        item.weights = [];
+        item.totalWeight = 0;
       } else {
-        const weights = []; let total = 0;
-        document.querySelectorAll(".weight-val").forEach(inp => {
+        const weights = [];
+        let total = 0;
+        document.querySelectorAll("#weightsContainer .weight-val").forEach(inp => {
           const val = parseFloat(inp.value);
-          if (!isNaN(val) && val > 0) { weights.push(val); total += val; }
+          if (!isNaN(val) && val > 0) {
+            weights.push(val);
+            total += val;
+          }
         });
-        item.weights = weights; item.totalWeight = Math.round(total * 100) / 100; item.quantity = weights.length;
+        item.weights = weights;
+        item.totalWeight = Math.round(total * 100) / 100;
+        item.quantity = weights.length;
       }
+
       item.completed = true;
       await closeScannerModal();
       renderProductList();
