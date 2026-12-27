@@ -84,6 +84,17 @@
       margin-bottom: 10px;
     }
 
+    #scanStatusBanner {
+      background: #dcfce7;
+      color: #166534;
+      border: 2px solid #16a34a;
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+      font-weight: bold;
+      margin-bottom: 10px;
+    }
+
     /* Caja de Consola de Diagnóstico */
     #debugBox {
       background: #0f172a;
@@ -93,7 +104,7 @@
       padding: 12px;
       border-radius: 8px;
       margin-bottom: 15px;
-      max-height: 180px;
+      max-height: 150px;
       overflow-y: auto;
       text-align: left;
       line-height: 1.4;
@@ -150,6 +161,14 @@ Mozzarella fresca
       <!-- Visor de cámara activa -->
       <div id="reader"></div>
 
+      <!-- Aviso visual de escaneo confirmado -->
+      <div id="scanStatusBanner" class="hidden">✅ Código escaneado. Cámara pausada.</div>
+
+      <!-- Botón para reactivar cámara si se desea repetir lectura -->
+      <button type="button" id="btnRescan" class="btn-secondary hidden" onclick="startCameraDiagnostic()">
+        🔄 Volver a Escanear
+      </button>
+
       <!-- Consola de Diagnóstico de Errores -->
       <label style="margin-top:0;">📋 Diagnóstico de Sistema en Vivo:</label>
       <div id="debugBox">Iniciando diagnóstico...</div>
@@ -184,14 +203,58 @@ Mozzarella fresca
   </div>
 
   <script>
-    // Pega aquí la URL de implementación (/exec) de tu Web App de Google Apps Script
+    // URL de implementación (/exec) de tu Web App de Google Apps Script
     const APPS_SCRIPT_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyzCm6VtU0kGOCqeeoaBgxiP6bynQhLrshLzpEH5bOD7NhLkqZIcbdsLyCUwz8rhQ/exec";
 
     let currentOrder = [];
     let activeIndex = null;
     let html5QrCode = null;
-    let lastDecodedCode = "";
-    let lastDecodedAt = 0;
+    let scanLocked = false;
+    let audioCtx = null;
+
+    // Desbloquea Web Audio API al tocar el botón de escanear (clave en iOS/Android)
+    function unlockAudio() {
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        if (!audioCtx) {
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+      } catch (e) {}
+    }
+
+    function playScanBeep(type = "ok") {
+      try {
+        unlockAudio();
+        if (!audioCtx) return;
+
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+
+        if (type === "ok") {
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(1046, audioCtx.currentTime); // Bip agudo claro
+          gain.gain.setValueAtTime(0.18, audioCtx.currentTime);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + 0.14);
+        } else {
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(320, audioCtx.currentTime);
+          gain.gain.setValueAtTime(0.18, audioCtx.currentTime);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + 0.22);
+        }
+      } catch (e) {
+        // Nunca bloquear el escaneo si el dispositivo restringe audio
+      }
+    }
 
     function logDebug(msg, isError) {
       const box = document.getElementById("debugBox");
@@ -270,11 +333,11 @@ Mozzarella fresca
       container.innerHTML = html;
     }
 
-    // 3. Abrir Modal e iniciar cámara continua
+    // 3. Abrir Modal e iniciar cámara
     async function openScannerModal(index) {
+      unlockAudio(); // Prepara el audio con el gesto del usuario
       activeIndex = index;
-      lastDecodedCode = "";
-      lastDecodedAt = 0;
+      scanLocked = false;
 
       const item = currentOrder[index];
 
@@ -282,6 +345,8 @@ Mozzarella fresca
       document.getElementById("scannedBarcode").value = item.barcode || "";
       document.getElementById("entryType").value = item.entryType || "quantity";
       document.getElementById("inputQuantity").value = item.quantity || 1;
+      document.getElementById("scanStatusBanner").classList.add("hidden");
+      document.getElementById("btnRescan").classList.add("hidden");
 
       document.getElementById("weightsContainer").innerHTML = "";
       if (item.weights && item.weights.length > 0) {
@@ -296,10 +361,16 @@ Mozzarella fresca
       await startCameraDiagnostic();
     }
 
-    // PRUEBA DIAGNÓSTICA + ESCANEO CONTINUO
+    // ESCANEO CON DETECCIÓN ÚNICA + BEEP + PAUSA AUTOMÁTICA
     async function startCameraDiagnostic() {
+      unlockAudio();
+      scanLocked = false;
+      document.getElementById("scanStatusBanner").classList.add("hidden");
+      document.getElementById("btnRescan").classList.add("hidden");
+      document.getElementById("reader").classList.remove("hidden");
+
       clearDebug();
-      logDebug("🔍 INICIANDO CÁMARA CONTINUA...");
+      logDebug("🔍 INICIANDO CÁMARA...");
 
       logDebug("Contexto seguro (HTTPS): " + (window.isSecureContext ? "SÍ ✅" : "NO ❌"));
       logDebug("En iframe: " + (window.self !== window.top ? "SÍ ⚠️" : "NO ✅"));
@@ -344,20 +415,27 @@ Mozzarella fresca
         await html5QrCode.start(
           selectedCamId,
           { fps: 10, qrbox: { width: 250, height: 160 } },
-          (decodedText) => {
-            const now = Date.now();
-            if (decodedText === lastDecodedCode && (now - lastDecodedAt) < 1500) return;
-            lastDecodedCode = decodedText;
-            lastDecodedAt = now;
+          async (decodedText) => {
+            if (scanLocked) return;
+            scanLocked = true;
 
             document.getElementById("scannedBarcode").value = decodedText;
-            logDebug("🎉 Código detectado: " + decodedText);
+            playScanBeep("ok");
             if (navigator.vibrate) navigator.vibrate(150);
+
+            logDebug("🎉 Código detectado: " + decodedText);
+
+            // Detiene la cámara tras la primera lectura exitosa
+            await stopLiveCamera();
+            document.getElementById("reader").classList.add("hidden");
+            document.getElementById("scanStatusBanner").innerText = "✅ Escaneado: " + decodedText;
+            document.getElementById("scanStatusBanner").classList.remove("hidden");
+            document.getElementById("btnRescan").classList.remove("hidden");
           },
           () => {}
         );
 
-        logDebug("✅ Escaneo continuo activo.");
+        logDebug("✅ Cámara lista. Apunta al código.");
       } catch (err) {
         logDebug("❌ ERROR al iniciar escáner: " + err.name + " - " + err.message, true);
       }
