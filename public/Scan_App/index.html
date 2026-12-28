@@ -104,6 +104,7 @@
     }
     .order-card.status-en-proceso { border-left-color: #d97706; background: #fffbeb; }
     .order-card.status-completada { border-left-color: #16a34a; background: #f0fdf4; opacity: 0.95; }
+    .order-card.status-enviado { border-left-color: #0f172a; background: #f8fafc; }
     .order-meta { font-size: 14px; color: #475569; margin: 6px 0 10px; }
     .order-btns { display: flex; gap: 8px; flex-wrap: wrap; }
     .order-btns button { flex: 1 1 120px; font-size: 15px; padding: 10px; margin-bottom: 0; }
@@ -131,6 +132,20 @@
     .badge { display: inline-block; padding: 4px 8px; border-radius: 4px; font-size: 13px; font-weight: bold; color: white; background: #64748b; }
     .badge.success { background: #16a34a; }
     .badge.warn { background: #d97706; }
+    .badge.dark { background: #0f172a; }
+
+    .review-table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 8px; }
+    .review-table th, .review-table td { border-bottom: 1px solid #cbd5e1; padding: 8px 6px; text-align: left; vertical-align: middle; }
+    .review-table input { width: 92px; padding: 6px; font-size: 14px; margin-bottom: 0; }
+
+    .toast-banner {
+      position: fixed; left: 50%; top: 18px; transform: translateX(-50%);
+      z-index: 100000; min-width: 280px; max-width: 92vw;
+      padding: 14px 18px; border-radius: 10px; color: #fff; font-weight: bold;
+      text-align: center; box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+    }
+    .toast-ok { background: #16a34a; }
+    .toast-err { background: #dc2626; }
 
     #reader { width: 100%; min-height: 220px; background: #000; border-radius: 8px; overflow: hidden; margin-bottom: 10px; }
     #scanStatusBanner {
@@ -154,6 +169,7 @@
 </head>
 
 <body>
+  <div id="toastBanner" class="toast-banner hidden"></div>
 
   <!-- LOGIN -->
   <div id="viewLogin" style="max-width: 420px; margin: 40px auto;">
@@ -204,6 +220,48 @@
         </div>
         <div id="ordersListStatus" class="meta-note">Cargando órdenes...</div>
         <div id="ordersList"></div>
+      </div>
+    </div>
+
+    <!-- REVISIÓN Y ENVÍO A RACKBEAT (SOLO ADMIN) -->
+    <div id="viewReview" class="hidden">
+      <h2>🧾 Revisión de Orden para Rackbeat</h2>
+      <div class="card">
+        <div id="reviewHeaderMeta" class="meta-note" style="font-size:15px; color:#0f172a;"></div>
+        <p class="meta-note">El número de borrador correlativo lo asigna Rackbeat automáticamente al crearlo.</p>
+
+        <label for="reviewOrderDate">Fecha de la orden:</label>
+        <input type="date" id="reviewOrderDate">
+
+        <div id="reviewWarning" class="meta-note" style="color:#b45309; font-weight:bold;"></div>
+
+        <div style="overflow-x:auto;">
+          <table class="review-table">
+            <thead>
+              <tr>
+                <th>Código RB</th>
+                <th>Producto</th>
+                <th>Cant.</th>
+                <th>Unidad</th>
+                <th>Precio Unit.</th>
+                <th>Origen</th>
+                <th>Subtotal</th>
+              </tr>
+            </thead>
+            <tbody id="reviewLinesBody"></tbody>
+          </table>
+        </div>
+
+        <div style="text-align:right; font-size:20px; font-weight:bold; margin:14px 0;">
+          Total sin IVA (moms): <span id="reviewTotalExVat">0.00</span>
+        </div>
+
+        <div class="row-actions">
+          <button type="button" class="btn-secondary" onclick="openOrdersBoard()">⬅ Volver al Tablero</button>
+          <button type="button" class="btn-success" id="btnSendOrderToRackbeat" onclick="sendReviewedOrderToRackbeat(false)">
+            🚀 Enviar Orden a Rackbeat
+          </button>
+        </div>
       </div>
     </div>
 
@@ -372,6 +430,7 @@ Mozzarella fresca
     let unmappedCache = [];
     let mappingTargetBarcode = "";
     let editingOrderObj = null;
+    let reviewState = null;
     let pricesSyncPollTimer = null;
 
     let selectedCustomerMeta = { customerNo: "", customerName: "", addressId: "", addressName: "", displayLabel: "" };
@@ -403,6 +462,17 @@ Mozzarella fresca
 
     function isAdminOrLeader() {
       return currentSession && (currentSession.role === "Administrador" || currentSession.role === "Team Leader");
+    }
+
+    function showToast3s(message, isSuccess, onDone) {
+      const el = document.getElementById("toastBanner");
+      el.textContent = message;
+      el.className = `toast-banner ${isSuccess ? "toast-ok" : "toast-err"}`;
+      el.classList.remove("hidden");
+      setTimeout(() => {
+        el.classList.add("hidden");
+        if (typeof onDone === "function") onDone();
+      }, 3000);
     }
 
     function showLoginView() {
@@ -449,6 +519,7 @@ Mozzarella fresca
       currentOrder = [];
       activeOrderId = "";
       activeOrderStatus = "Pendiente";
+      reviewState = null;
       showLoginView();
     }
 
@@ -475,6 +546,7 @@ Mozzarella fresca
       document.getElementById("viewAdmin").classList.add("hidden");
       document.getElementById("viewWorker").classList.add("hidden");
       document.getElementById("viewMapping").classList.add("hidden");
+      document.getElementById("viewReview").classList.add("hidden");
       document.getElementById("viewBoard").classList.remove("hidden");
       loadOrdersBoard();
       if (currentSession && currentSession.role === "Administrador") {
@@ -487,6 +559,7 @@ Mozzarella fresca
       document.getElementById("viewBoard").classList.add("hidden");
       document.getElementById("viewWorker").classList.add("hidden");
       document.getElementById("viewMapping").classList.add("hidden");
+      document.getElementById("viewReview").classList.add("hidden");
       document.getElementById("viewAdmin").classList.remove("hidden");
       if (!customersCache.length) loadCustomersCache();
     }
@@ -496,6 +569,7 @@ Mozzarella fresca
       document.getElementById("viewBoard").classList.add("hidden");
       document.getElementById("viewAdmin").classList.add("hidden");
       document.getElementById("viewWorker").classList.add("hidden");
+      document.getElementById("viewReview").classList.add("hidden");
       document.getElementById("viewMapping").classList.remove("hidden");
       loadMappingWorkspace();
     }
@@ -582,7 +656,7 @@ Mozzarella fresca
         renderPricesSyncStatus(state);
 
         if (state.status === "running") {
-          alert("✅ Sincronización iniciada en lotes de 25 clientes. Continuará automáticamente en segundo plano.");
+          alert("✅ Sincronización iniciada en lotes de 32 clientes. Continuará automáticamente en segundo plano.");
           pricesSyncPollTimer = setTimeout(() => pollCustomerPricesSyncStatus(true), 15000);
         } else if (state.status === "completed") {
           alert(`✅ Sincronización completada (${state.rowsCollected || 0} excepciones guardadas).`);
@@ -592,6 +666,126 @@ Mozzarella fresca
         alert("Error: " + (err.message || err));
       } finally {
         await pollCustomerPricesSyncStatus(true);
+      }
+    }
+
+    async function openOrderReview(orderId) {
+      if (!currentSession || currentSession.role !== "Administrador") return;
+      document.getElementById("viewBoard").classList.add("hidden");
+      document.getElementById("viewAdmin").classList.add("hidden");
+      document.getElementById("viewWorker").classList.add("hidden");
+      document.getElementById("viewMapping").classList.add("hidden");
+      document.getElementById("viewReview").classList.remove("hidden");
+
+      document.getElementById("reviewHeaderMeta").textContent = "Cargando datos de revisión...";
+      document.getElementById("reviewLinesBody").innerHTML = "";
+      document.getElementById("reviewWarning").textContent = "";
+
+      try {
+        const res = await fetch(`${APPS_SCRIPT_WEB_APP_URL}?action=orderReview&orderId=${encodeURIComponent(orderId)}`);
+        const data = JSON.parse(await res.text());
+        if (!data || !data.success) throw new Error(data && data.message ? data.message : "No se pudo cargar la revisión.");
+
+        reviewState = data;
+        const o = data.order;
+        document.getElementById("reviewHeaderMeta").innerHTML =
+          `<b>${escapeHtml(o.orderId)}</b> · Cliente: <b>${escapeHtml(o.displayCliente || o.customerName)}</b>` +
+          (o.addressName ? ` · Sucursal: <b>${escapeHtml(o.addressName)}</b>` : "") +
+          (o.rackbeatDraftNo ? ` · Borrador RB: <b>#${escapeHtml(o.rackbeatDraftNo)}</b>` : "");
+
+        const d = o.date ? new Date(o.date) : new Date();
+        document.getElementById("reviewOrderDate").value = isNaN(d.getTime())
+          ? new Date().toISOString().slice(0, 10)
+          : d.toISOString().slice(0, 10);
+
+        document.getElementById("reviewWarning").textContent = data.missingMappingCount > 0
+          ? `⚠️ Hay ${data.missingMappingCount} línea(s) sin código Rackbeat mapeado en Barcode_Map.`
+          : "";
+
+        renderReviewLines();
+      } catch (err) {
+        document.getElementById("reviewHeaderMeta").textContent = `Error: ${err.message || err}`;
+      }
+    }
+
+    function renderReviewLines() {
+      const tbody = document.getElementById("reviewLinesBody");
+      const lines = (reviewState && reviewState.lines) || [];
+      let total = 0;
+
+      tbody.innerHTML = lines.map((l, idx) => {
+        const subtotal = Math.round((Number(l.quantity) || 0) * (Number(l.unitPrice) || 0) * 100) / 100;
+        total += subtotal;
+        const srcBadge = l.priceSource === "custom"
+          ? `<span class="badge warn">Especial</span>`
+          : `<span class="badge">Default</span>`;
+
+        return `
+          <tr>
+            <td><b>${escapeHtml(l.itemNo || "SIN MAPEO")}</b></td>
+            <td>${escapeHtml(l.name || l.originalText || "")}</td>
+            <td><input type="number" step="0.01" min="0.01" value="${l.quantity}" onchange="updateReviewLine(${idx}, 'quantity', this.value)"></td>
+            <td>${escapeHtml(l.unit || "—")}</td>
+            <td><input type="number" step="0.01" min="0" value="${l.unitPrice}" onchange="updateReviewLine(${idx}, 'unitPrice', this.value)"></td>
+            <td>${srcBadge}</td>
+            <td><b>${subtotal.toFixed(2)}</b></td>
+          </tr>
+        `;
+      }).join("");
+
+      document.getElementById("reviewTotalExVat").textContent = (Math.round(total * 100) / 100).toFixed(2);
+    }
+
+    function updateReviewLine(idx, field, val) {
+      if (!reviewState || !reviewState.lines || !reviewState.lines[idx]) return;
+      const num = Number(val);
+      reviewState.lines[idx][field] = isNaN(num) ? 0 : num;
+      renderReviewLines();
+    }
+
+    async function sendReviewedOrderToRackbeat(forceResend) {
+      if (!reviewState || !reviewState.order) return;
+      const btn = document.getElementById("btnSendOrderToRackbeat");
+      btn.disabled = true;
+      btn.textContent = "⏳ Enviando...";
+
+      try {
+        const res = await fetch(APPS_SCRIPT_WEB_APP_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            action: "sendOrderToRackbeat",
+            pin: currentSession.pin,
+            orderId: reviewState.order.orderId,
+            orderDate: document.getElementById("reviewOrderDate").value,
+            forceResend: Boolean(forceResend),
+            lines: reviewState.lines
+          })
+        });
+        const data = JSON.parse(await res.text());
+
+        if (data && data.alreadySent && !forceResend) {
+          const ok = confirm(`${data.message}\n¿Deseas crear otro borrador en Rackbeat de todas formas?`);
+          if (ok) {
+            btn.disabled = false;
+            btn.textContent = "🚀 Enviar Orden a Rackbeat";
+            return sendReviewedOrderToRackbeat(true);
+          }
+          throw new Error("Envío cancelado para evitar duplicado.");
+        }
+
+        if (!data || !data.success) throw new Error(data && data.message ? data.message : "Error en POST a Rackbeat.");
+
+        showToast3s(
+          `✅ Enviada a Rackbeat${data.rackbeatDraftNo ? " (Borrador #" + data.rackbeatDraftNo + ")" : ""}`,
+          true,
+          () => openOrdersBoard()
+        );
+      } catch (err) {
+        showToast3s(`❌ Error: ${err.message || err}`, false);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "🚀 Enviar Orden a Rackbeat";
       }
     }
 
@@ -735,32 +929,43 @@ Mozzarella fresca
       }
 
       const canManage = isAdminOrLeader();
+      const isAdmin = currentSession && currentSession.role === "Administrador";
+
       listEl.innerHTML = ordersCache.map((o) => {
         const statusLower = String(o.status || "Pendiente").toLowerCase();
-        const statusClass = statusLower === "completada"
-          ? "status-completada"
-          : (statusLower === "en proceso" ? "status-en-proceso" : "");
-        const badgeClass = statusLower === "completada"
-          ? "success"
-          : (statusLower === "en proceso" ? "warn" : "");
+        const statusClass = statusLower === "enviado"
+          ? "status-enviado"
+          : (statusLower === "completada"
+            ? "status-completada"
+            : (statusLower === "en proceso" ? "status-en-proceso" : ""));
+        const badgeClass = statusLower === "enviado"
+          ? "dark"
+          : (statusLower === "completada"
+            ? "success"
+            : (statusLower === "en proceso" ? "warn" : ""));
         const dateStr = o.date ? new Date(o.date).toLocaleString() : "";
         const assignedTxt = o.assignedTo ? ` · Asignada a: <b>${escapeHtml(o.assignedTo)}</b>` : "";
+        const draftTxt = o.rackbeatDraftNo ? ` · RB Borrador: <b>#${escapeHtml(o.rackbeatDraftNo)}</b>` : "";
 
         const manageButtons = canManage
           ? `
-            ${statusLower !== "completada"
+            ${(statusLower !== "completada" && statusLower !== "enviado")
               ? `<button type="button" class="btn-warning" onclick="openEditOrderModal('${escapeHtml(o.orderId)}')">✏️ Modificar</button>`
               : ""}
             <button type="button" class="btn-danger" onclick="deleteOrderById('${escapeHtml(o.orderId)}')">🗑️ Eliminar</button>
           `
           : "";
 
-        const completeLabel = statusLower === "completada" ? "✏️ Editar / Recompletar" : "📷 Completar";
+        const completeLabel = (statusLower === "completada" || statusLower === "enviado") ? "✏️ Editar / Recompletar" : "📷 Completar";
         const completeButton = `
           <button type="button" class="btn-success" onclick="startCompletingOrder('${escapeHtml(o.orderId)}')">
             ${completeLabel}
           </button>
         `;
+
+        const reviewButton = (isAdmin && (statusLower === "completada" || statusLower === "enviado"))
+          ? `<button type="button" style="background:#0f172a;" onclick="openOrderReview('${escapeHtml(o.orderId)}')">🧾 Revisar / Enviar RB</button>`
+          : "";
 
         return `
           <div class="order-card ${statusClass}">
@@ -770,11 +975,12 @@ Mozzarella fresca
             </div>
             <div style="font-size:18px; font-weight:bold; margin-top:6px;">${escapeHtml(o.displayCliente || o.customerName)}</div>
             <div class="order-meta">
-              Ítems: <b>${o.itemsCount}</b> · ${escapeHtml(dateStr)}${assignedTxt}
+              Ítems: <b>${o.itemsCount}</b> · ${escapeHtml(dateStr)}${assignedTxt}${draftTxt}
             </div>
             <div class="order-btns">
               ${manageButtons}
               ${completeButton}
+              ${reviewButton}
             </div>
           </div>
         `;
@@ -928,7 +1134,7 @@ Mozzarella fresca
       const order = ordersCache.find(o => o.orderId === orderId);
       if (!order) return;
 
-      const isAlreadyCompleted = String(order.status || "").toLowerCase() === "completada";
+      const isAlreadyCompleted = String(order.status || "").toLowerCase() === "completada" || String(order.status || "").toLowerCase() === "enviado";
       activeOrderStatus = order.status || "Pendiente";
 
       try {
@@ -968,6 +1174,7 @@ Mozzarella fresca
         document.getElementById("viewBoard").classList.add("hidden");
         document.getElementById("viewAdmin").classList.add("hidden");
         document.getElementById("viewMapping").classList.add("hidden");
+        document.getElementById("viewReview").classList.add("hidden");
         document.getElementById("viewWorker").classList.remove("hidden");
       } catch (err) {
         alert("Error al abrir la orden: " + (err.message || err));
