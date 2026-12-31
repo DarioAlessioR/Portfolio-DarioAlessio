@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -174,63 +174,63 @@
   <!-- LOGIN -->
   <div id="viewLogin" style="max-width: 420px; margin: 40px auto;">
     <div class="card">
-      <h2>🔐 Scan App - Acceso</h2>
-      <p class="meta-note" style="text-align:center;">Ingresa tu PIN de usuario para continuar.</p>
+      <h2>🔐 Scan App - Sign In</h2>
+      <p class="meta-note" style="text-align:center;">Enter your user PIN to continue.</p>
       <label>PIN:</label>
-      <input type="password" id="loginPinInput" inputmode="numeric" maxlength="10" placeholder="Ej. 1111" onkeydown="if(event.key==='Enter') handleLogin()">
-      <button type="button" id="btnLogin" onclick="handleLogin()">Entrar</button>
+      <input type="password" id="loginPinInput" inputmode="numeric" maxlength="10" placeholder="e.g. 1111" onkeydown="if(event.key==='Enter') handleLogin()">
+      <button type="button" id="btnLogin" onclick="handleLogin()">Sign In</button>
       <div id="loginError" class="meta-note" style="color:#dc2626; font-weight:bold; text-align:center;"></div>
     </div>
   </div>
 
-  <!-- APP PRINCIPAL -->
+  <!-- MAIN APP -->
   <div id="viewApp" class="hidden">
     <div class="topbar">
-      <div id="sessionBadge">Usuario: —</div>
+      <div id="sessionBadge">User: —</div>
       <div class="topbar-actions">
-        <button type="button" id="btnGoBoard" class="btn-secondary" onclick="openOrdersBoard()">📋 Órdenes</button>
-        <button type="button" id="btnGoCreate" class="hidden" onclick="openCreateOrderView()">➕ Nueva Orden</button>
-        <button type="button" id="btnGoMapping" class="btn-secondary hidden" onclick="openMappingView()">🧩 Mapeo GTIN</button>
-        <button type="button" class="btn-danger" onclick="logout()">Salir</button>
+        <button type="button" id="btnGoBoard" class="btn-secondary" onclick="openOrdersBoard()">📋 Orders</button>
+        <button type="button" id="btnGoCreate" class="hidden" onclick="openCreateOrderView()">➕ New Order</button>
+        <button type="button" id="btnGoMapping" class="btn-secondary hidden" onclick="openMappingView()">🧩 GTIN Mapping</button>
+        <button type="button" class="btn-danger" onclick="logout()">Sign Out</button>
       </div>
     </div>
 
-    <!-- TABLERO DE ÓRDENES -->
+    <!-- ORDERS BOARD -->
     <div id="viewBoard">
-      <h2>📋 Tablero de Órdenes</h2>
+      <h2>📋 Orders Board</h2>
       <div class="card">
         <div id="adminSyncBox" class="row-actions hidden">
           <button type="button" class="btn-secondary" id="btnSyncCustomers" onclick="syncCustomersFromRackbeat()">
-            ☁️ Sincronizar Clientes y Sucursales
+            ☁️ Sync Customers & Addresses
           </button>
           <button type="button" class="btn-secondary" id="btnSyncProducts" onclick="syncProductsFromRackbeat()">
-            📦 Sincronizar Productos
+            📦 Sync Products
           </button>
           <button type="button" class="btn-secondary" id="btnSyncCustomerPrices" onclick="syncCustomerPricesFromRackbeat()">
-            💶 Sincronizar Precios Especiales
+            💶 Sync Special Prices
           </button>
         </div>
         <div id="customersSyncStatus" class="meta-note"></div>
-        <div id="productsSyncStatus" class="meta-note hidden">Catálogo de productos: pendiente de sincronizar en esta sesión.</div>
+        <div id="productsSyncStatus" class="meta-note hidden">Product catalog: pending sync in this session.</div>
         <div id="pricesSyncWrap" class="hidden">
           <div class="progress-wrap">
             <div id="pricesSyncProgressBar" class="progress-bar"></div>
           </div>
-          <div id="pricesSyncStatusText" class="meta-note">Precios especiales: sin sincronizar.</div>
+          <div id="pricesSyncStatusText" class="meta-note">Special prices: not synced.</div>
         </div>
-        <div id="ordersListStatus" class="meta-note">Cargando órdenes...</div>
+        <div id="ordersListStatus" class="meta-note">Loading orders...</div>
         <div id="ordersList"></div>
       </div>
     </div>
 
-    <!-- REVISIÓN Y ENVÍO A RACKBEAT (SOLO ADMIN) -->
+    <!-- ORDER REVIEW & SEND TO RACKBEAT (ADMIN ONLY) -->
     <div id="viewReview" class="hidden">
-      <h2>🧾 Revisión de Orden para Rackbeat</h2>
+      <h2>🧾 Order Review for Rackbeat</h2>
       <div class="card">
         <div id="reviewHeaderMeta" class="meta-note" style="font-size:15px; color:#0f172a;"></div>
-        <p class="meta-note">El número de borrador correlativo lo asigna Rackbeat automáticamente al crearlo.</p>
+        <p class="meta-note">Rackbeat assigns the sequential draft number automatically upon creation.</p>
 
-        <label for="reviewOrderDate">Fecha de la orden:</label>
+        <label for="reviewOrderDate">Order date:</label>
         <input type="date" id="reviewOrderDate">
 
         <div id="reviewWarning" class="meta-note" style="color:#b45309; font-weight:bold;"></div>
@@ -239,12 +239,12 @@
           <table class="review-table">
             <thead>
               <tr>
-                <th>Código RB</th>
-                <th>Producto</th>
-                <th>Cant.</th>
-                <th>Unidad</th>
-                <th>Precio Unit.</th>
-                <th>Origen</th>
+                <th>RB Code</th>
+                <th>Product</th>
+                <th>Qty</th>
+                <th>Unit</th>
+                <th>Unit Price</th>
+                <th>Source</th>
                 <th>Subtotal</th>
               </tr>
             </thead>
@@ -253,66 +253,66 @@
         </div>
 
         <div style="text-align:right; font-size:20px; font-weight:bold; margin:14px 0;">
-          Total sin IVA (moms): <span id="reviewTotalExVat">0.00</span>
+          Total ex. VAT (moms): <span id="reviewTotalExVat">0.00</span>
         </div>
 
         <div class="row-actions">
-          <button type="button" class="btn-secondary" onclick="openOrdersBoard()">⬅ Volver al Tablero</button>
+          <button type="button" class="btn-secondary" onclick="openOrdersBoard()">⬅ Back to Board</button>
           <button type="button" class="btn-success" id="btnSendOrderToRackbeat" onclick="sendReviewedOrderToRackbeat(false)">
-            🚀 Enviar Orden a Rackbeat
+            🚀 Send Order to Rackbeat
           </button>
         </div>
       </div>
     </div>
 
-    <!-- CREAR NUEVA ORDEN (ADMIN / TEAM LEADER) -->
+    <!-- CREATE NEW ORDER (ADMIN / TEAM LEADER) -->
     <div id="viewAdmin" class="hidden">
-      <h2>📦 Nueva Orden</h2>
+      <h2>📦 New Order</h2>
       <div class="card">
-        <label>Cliente (buscar por número, nombre o sucursal):</label>
+        <label>Customer (search by number, name, or branch):</label>
         <div class="search-wrap">
           <input
             type="text"
             id="customerSearchInput"
-            placeholder="Escribe para buscar (ej. 263 o Casa Antonio)..."
+            placeholder="Type to search (e.g. 263 or Casa Antonio)..."
             autocomplete="off"
             oninput="onCustomerSearchInput()"
             onfocus="onCustomerSearchInput()"
           >
-          <button type="button" class="btn-secondary search-clear-btn" onclick="clearCustomerSelection()" title="Limpiar">×</button>
+          <button type="button" class="btn-secondary search-clear-btn" onclick="clearCustomerSelection()" title="Clear">×</button>
           <div id="customerSuggestions" class="suggestions-box hidden"></div>
         </div>
         <input type="hidden" id="customerSelect" value="">
 
         <div id="addressGroup" class="hidden">
-          <label>Sucursal / Delivery Address:</label>
+          <label>Branch / Delivery Address:</label>
           <select id="addressSelect" onchange="updateCustomerPreview()">
-            <option value="">-- Selecciona una sucursal --</option>
+            <option value="">-- Select a branch --</option>
           </select>
         </div>
 
-        <label>Referencia visible / Manual (opcional):</label>
-        <input type="text" id="clientRef" placeholder="Ej. Casa Antonio — Casa Antonio Højbjerg">
+        <label>Visible / Manual reference (optional):</label>
+        <input type="text" id="clientRef" placeholder="e.g. Casa Antonio — Casa Antonio Højbjerg">
 
-        <label>Pegar Lista de Productos (un producto por línea):</label>
-        <textarea id="rawOrderList" rows="6" placeholder="Ejemplo:
-Mozzarella fresca
-20 Sacos de Harina"></textarea>
+        <label>Paste Product List (one item per line):</label>
+        <textarea id="rawOrderList" rows="6" placeholder="Example:
+Fresh mozzarella
+20 Sacks of Flour"></textarea>
 
-        <button type="button" class="btn-success" id="btnCreateOrder" onclick="createOrderInBoard()">💾 Guardar Orden Pendiente</button>
-        <button type="button" class="btn-secondary" onclick="openOrdersBoard()">Cancelar</button>
+        <button type="button" class="btn-success" id="btnCreateOrder" onclick="createOrderInBoard()">💾 Save Pending Order</button>
+        <button type="button" class="btn-secondary" onclick="openOrdersBoard()">Cancel</button>
       </div>
     </div>
 
-    <!-- COMPLETAR / EDITAR ORDEN EN ALMACÉN -->
+    <!-- COMPLETE / EDIT ORDER IN WAREHOUSE -->
     <div id="viewWorker" class="hidden">
-      <h3 id="workerClientHeader">Pedido: </h3>
+      <h3 id="workerClientHeader">Order: </h3>
       <div id="workerOrderMeta" class="meta-note" style="text-align:center;"></div>
 
       <div class="card">
-        <label style="margin-top:0;">➕ Agregar línea a la orden:</label>
+        <label style="margin-top:0;">➕ Add line to order:</label>
         <div class="line-row">
-          <input type="text" id="workerNewLineInput" placeholder="Ej. 2 Cajas Tomate Pelado">
+          <input type="text" id="workerNewLineInput" placeholder="e.g. 2 Cases Peeled Tomatoes">
           <button type="button" class="btn-secondary" onclick="addLineToActiveOrder()">+</button>
         </div>
       </div>
@@ -320,108 +320,120 @@ Mozzarella fresca
       <div id="productList"></div>
 
       <button type="button" id="saveDraftOrderBtn" class="btn-warning" onclick="saveOrderChangesDraft()" style="font-size: 18px; padding: 14px; margin-top:10px;">
-        💾 Guardar cambios (sin cerrar)
+        💾 Save changes (keep open)
       </button>
 
       <button type="button" id="sendOrderBtn" class="btn-success" onclick="finishAndSendOrder()" style="font-size: 22px; padding: 18px; margin-top:10px;">
-        ✅ Finalizar y Enviar Pedido
+        ✅ Complete & Submit Order
       </button>
-      <button type="button" class="btn-secondary" onclick="openOrdersBoard()">⬅ Volver al Tablero</button>
+      <button type="button" class="btn-secondary" onclick="openOrdersBoard()">⬅ Back to Board</button>
     </div>
 
-    <!-- VISTA MAPEO GTIN -->
+    <!-- GTIN MAPPING VIEW -->
     <div id="viewMapping" class="hidden">
-      <h2>🧩 Mapeo GTIN → Rackbeat</h2>
+      <h2>🧩 GTIN → Rackbeat Mapping</h2>
       <div class="card">
-        <div id="mappingSummary" class="meta-note">Cargando códigos pendientes...</div>
+        <div id="mappingSummary" class="meta-note">Loading pending codes...</div>
         <div id="unmappedList"></div>
-        <button type="button" class="btn-secondary" onclick="openOrdersBoard()">⬅ Volver al Tablero</button>
+        <button type="button" class="btn-secondary" onclick="openOrdersBoard()">⬅ Back to Board</button>
       </div>
     </div>
   </div>
 
-  <!-- MODAL MAPEAR CÓDIGO -->
+  <!-- MAP BARCODE MODAL -->
   <div id="modalMapBarcode" class="modal-backdrop hidden">
     <div class="card" style="max-width: 600px; margin: 10px auto;">
-      <h3>🔗 Mapear Código</h3>
+      <h3>🔗 Map Code</h3>
       <div id="mapBarcodeDisplay" style="font-weight:bold; color:#2563eb; font-size:20px; text-align:center;"></div>
       <div id="mapSampleText" class="meta-note" style="text-align:center;"></div>
 
-      <label>Buscar producto en Rackbeat (Item_No o Nombre):</label>
-      <input type="text" id="mapProductSearch" placeholder="Ej. 814 o SEMOLA" oninput="renderMapProductOptions()">
+      <label>Search Rackbeat product (Item_No or Name):</label>
+      <input type="text" id="mapProductSearch" placeholder="e.g. 814 or SEMOLA" oninput="renderMapProductOptions()">
       <select id="mapProductSelect"></select>
 
-      <label>Factor de empaque (Pack_Qty — ej. 1 unidad, 10 en caja):</label>
+      <label>Pack factor (Pack_Qty — e.g. 1 unit, 10 per case):</label>
       <input type="number" id="mapPackQty" value="1" min="0.01" step="0.01">
 
-      <label>Tipo de registro:</label>
+      <label>Entry type:</label>
       <select id="mapEntryType">
-        <option value="quantity">Por Unidades (PC / STK)</option>
-        <option value="weight">Por Peso (KG)</option>
+        <option value="quantity">By Units (PC / STK)</option>
+        <option value="weight">By Weight (KG)</option>
       </select>
 
-      <button type="button" class="btn-success" id="btnSaveMapping" onclick="submitBarcodeMapping()">💾 Guardar en Barcode_Map</button>
-      <button type="button" class="btn-danger" onclick="closeMapBarcodeModal()">Cancelar</button>
+      <button type="button" class="btn-success" id="btnSaveMapping" onclick="submitBarcodeMapping()">💾 Save to Barcode_Map</button>
+      <button type="button" class="btn-danger" onclick="closeMapBarcodeModal()">Cancel</button>
     </div>
   </div>
 
-  <!-- MODAL MODIFICAR ORDEN (ADMIN / TEAM LEADER) -->
+  <!-- EDIT ORDER MODAL (ADMIN / TEAM LEADER) -->
   <div id="modalEditOrder" class="modal-backdrop hidden">
     <div class="card" style="max-width: 640px; margin: 10px auto;">
-      <h3>✏️ Modificar Orden <span id="editOrderIdLabel"></span></h3>
+      <h3>✏️ Edit Order <span id="editOrderIdLabel"></span></h3>
 
-      <label>Cliente / Sucursal (referencia):</label>
+      <label>Customer / Branch (reference):</label>
       <input type="text" id="editClientRef">
 
-      <label>Líneas de la orden:</label>
+      <label>Order lines:</label>
       <div id="editLinesContainer"></div>
-      <button type="button" class="btn-secondary" onclick="addEditLineRow('')">+ Agregar línea</button>
+      <button type="button" class="btn-secondary" onclick="addEditLineRow('')">+ Add line</button>
 
-      <button type="button" class="btn-success" id="btnSaveEditOrder" onclick="saveEditedOrder()">💾 Guardar Cambios</button>
-      <button type="button" class="btn-danger" onclick="closeEditOrderModal()">Cancelar</button>
+      <button type="button" class="btn-success" id="btnSaveEditOrder" onclick="saveEditedOrder()">💾 Save Changes</button>
+      <button type="button" class="btn-danger" onclick="closeEditOrderModal()">Cancel</button>
     </div>
   </div>
 
-  <!-- MODAL DE ESCANEO -->
+  <!-- SCANNER MODAL -->
   <div id="viewScanner" class="modal-backdrop hidden" style="background: rgba(0,0,0,0.92); z-index: 99999;">
     <div class="card" style="margin-top: 10px;">
-      <h3 id="scanProductTitle" style="color:#2563eb;">Producto</h3>
+      <h3 id="scanProductTitle" style="color:#2563eb;">Product</h3>
       <div id="reader"></div>
-      <div id="scanStatusBanner" class="hidden">✅ Código escaneado. Cámara pausada.</div>
-      <button type="button" id="btnRescan" class="btn-secondary hidden" onclick="startCameraDiagnostic()">🔄 Volver a Escanear</button>
+      <div id="scanStatusBanner" class="hidden">✅ Code scanned. Camera paused.</div>
+      <button type="button" id="btnRescan" class="btn-secondary hidden" onclick="startCameraDiagnostic()">🔄 Scan Again</button>
 
-      <label style="margin-top:0;">📋 Diagnóstico de Sistema en Vivo:</label>
-      <div id="debugBox">Iniciando diagnóstico...</div>
+      <label style="margin-top:0;">📋 Live System Diagnostics:</label>
+      <div id="debugBox">Starting diagnostics...</div>
 
-      <label>Código Escaneado / Manual:</label>
-      <input type="text" id="scannedBarcode" placeholder="Esperando escaneo..." style="font-weight:bold; text-align:center; color:#2563eb; font-size:20px;">
+      <label>Scanned / Manual Code:</label>
+      <input type="text" id="scannedBarcode" placeholder="Waiting for scan..." style="font-weight:bold; text-align:center; color:#2563eb; font-size:20px;">
 
-      <label>Tipo de Registro:</label>
+      <label>Entry Type:</label>
       <select id="entryType" onchange="toggleEntryType()">
-        <option value="quantity">Por Unidades (Sacos, Cajas, Latas)</option>
-        <option value="weight">Por Peso Variable (Kg / Jamones, Quesos)</option>
+        <option value="quantity">By Units (Sacks, Cases, Cans)</option>
+        <option value="weight">By Variable Weight (Kg / Hams, Cheeses)</option>
       </select>
 
       <div id="secQuantity">
-        <label>Cantidad:</label>
+        <label>Quantity:</label>
         <input type="number" id="inputQuantity" value="1" min="1">
       </div>
 
       <div id="secWeight" class="hidden">
-        <label>Pesos de cada pieza (kg):</label>
+        <label>Weight per piece (kg):</label>
         <div id="weightsContainer"></div>
-        <button type="button" class="btn-secondary" onclick="addWeightInput()">+ Agregar otra pieza</button>
+        <button type="button" class="btn-secondary" onclick="addWeightInput()">+ Add another piece</button>
       </div>
 
       <br>
-      <button type="button" class="btn-success" onclick="saveItemData()">💾 Guardar Ítem</button>
-      <button type="button" class="btn-danger" onclick="closeScannerModal()">Cancelar / Cerrar</button>
+      <button type="button" class="btn-success" onclick="saveItemData()">💾 Save Item</button>
+      <button type="button" class="btn-danger" onclick="closeScannerModal()">Cancel / Close</button>
     </div>
   </div>
 
   <script>
     const APPS_SCRIPT_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyzCm6VtU0kGOCqeeoaBgxiP6bynQhLrshLzpEH5bOD7NhLkqZIcbdsLyCUwz8rhQ/exec";
     const SESSION_KEY = "scan_app_session_v1";
+
+    const STATUS_LABELS = {
+      "pendiente": "Pending",
+      "en proceso": "In Progress",
+      "completada": "Completed",
+      "enviado": "Sent"
+    };
+
+    function formatOrderStatus_(status) {
+      const raw = String(status || "Pendiente").trim();
+      return STATUS_LABELS[raw.toLowerCase()] || raw;
+    }
 
     let currentSession = null;
     let customersCache = [];
@@ -488,10 +500,10 @@ Mozzarella fresca
       const errEl = document.getElementById("loginError");
       const btn = document.getElementById("btnLogin");
       errEl.textContent = "";
-      if (!pin) { errEl.textContent = "Ingresa tu PIN."; return; }
+      if (!pin) { errEl.textContent = "Please enter your PIN."; return; }
 
       btn.disabled = true;
-      btn.textContent = "Verificando...";
+      btn.textContent = "Verifying...";
       try {
         const res = await fetch(APPS_SCRIPT_WEB_APP_URL, {
           method: "POST",
@@ -499,16 +511,16 @@ Mozzarella fresca
           body: JSON.stringify({ action: "login", pin })
         });
         const data = JSON.parse(await res.text());
-        if (!data || !data.success || !data.user) throw new Error(data && data.message ? data.message : "PIN inválido.");
+        if (!data || !data.success || !data.user) throw new Error(data && data.message ? data.message : "Invalid PIN.");
 
         currentSession = { name: data.user.name, role: data.user.role, pin };
         sessionStorage.setItem(SESSION_KEY, JSON.stringify(currentSession));
         enterAppView();
       } catch (err) {
-        errEl.textContent = err.message || "Error al iniciar sesión.";
+        errEl.textContent = err.message || "Sign-in failed.";
       } finally {
         btn.disabled = false;
-        btn.textContent = "Entrar";
+        btn.textContent = "Sign In";
       }
     }
 
@@ -526,7 +538,7 @@ Mozzarella fresca
     function enterAppView() {
       document.getElementById("viewLogin").classList.add("hidden");
       document.getElementById("viewApp").classList.remove("hidden");
-      document.getElementById("sessionBadge").textContent = `Usuario: ${currentSession.name} (${currentSession.role})`;
+      document.getElementById("sessionBadge").textContent = `User: ${currentSession.name} (${currentSession.role})`;
 
       const isAdmin = currentSession.role === "Administrador";
       const canCreate = isAdminOrLeader();
@@ -598,24 +610,24 @@ Mozzarella fresca
       if (status === "running") {
         const pct = total > 0 ? Math.min(100, Math.round((nextIndex / total) * 100)) : 5;
         bar.style.width = `${pct}%`;
-        text.textContent = `Precios especiales: sincronizando lotes (${nextIndex}/${total} clientes · ${pct}%) · ${rows} excepciones guardadas...`;
-        if (btn) { btn.disabled = true; btn.textContent = "⏳ Sincronizando Precios..."; }
+        text.textContent = `Special prices: syncing batches (${nextIndex}/${total} customers · ${pct}%) · ${rows} exceptions saved...`;
+        if (btn) { btn.disabled = true; btn.textContent = "⏳ Syncing Prices..."; }
       } else if (status === "completed") {
         bar.style.width = "100%";
         bar.classList.add("is-done");
         const fin = state.finishedAt ? new Date(state.finishedAt).toLocaleString() : "";
-        text.textContent = `Precios especiales: completado (${total} clientes · ${rows} excepciones)${fin ? ` · ${fin}` : ""}`;
-        if (btn) { btn.disabled = false; btn.textContent = "💶 Sincronizar Precios Especiales"; }
+        text.textContent = `Special prices: completed (${total} customers · ${rows} exceptions)${fin ? ` · ${fin}` : ""}`;
+        if (btn) { btn.disabled = false; btn.textContent = "💶 Sync Special Prices"; }
       } else if (status === "error") {
         const pct = total > 0 ? Math.min(100, Math.round((nextIndex / total) * 100)) : 100;
         bar.style.width = `${pct}%`;
         bar.classList.add("is-error");
-        text.textContent = `Precios especiales: error — ${state.lastError || state.message || "revisa los activadores en Apps Script."}`;
-        if (btn) { btn.disabled = false; btn.textContent = "💶 Sincronizar Precios Especiales"; }
+        text.textContent = `Special prices: error — ${state.lastError || state.message || "check triggers in Apps Script."}`;
+        if (btn) { btn.disabled = false; btn.textContent = "💶 Sync Special Prices"; }
       } else {
         bar.style.width = "0%";
-        text.textContent = "Precios especiales: sin sincronizar en esta sesión.";
-        if (btn) { btn.disabled = false; btn.textContent = "💶 Sincronizar Precios Especiales"; }
+        text.textContent = "Special prices: not synced in this session.";
+        if (btn) { btn.disabled = false; btn.textContent = "💶 Sync Special Prices"; }
       }
     }
 
@@ -636,12 +648,12 @@ Mozzarella fresca
 
     async function syncCustomerPricesFromRackbeat() {
       if (!currentSession || currentSession.role !== "Administrador") {
-        alert("Solo Administrador puede sincronizar precios especiales.");
+        alert("Only Administrators can sync special prices.");
         return;
       }
       const btn = document.getElementById("btnSyncCustomerPrices");
       btn.disabled = true;
-      btn.textContent = "⏳ Iniciando lotes...";
+      btn.textContent = "⏳ Starting batches...";
 
       try {
         const res = await fetch(APPS_SCRIPT_WEB_APP_URL, {
@@ -650,16 +662,16 @@ Mozzarella fresca
           body: JSON.stringify({ action: "syncCustomerPrices", pin: currentSession.pin })
         });
         const data = JSON.parse(await res.text());
-        if (!data || !data.success) throw new Error(data && data.message ? data.message : "Error al iniciar sincronización.");
+        if (!data || !data.success) throw new Error(data && data.message ? data.message : "Failed to start sync.");
 
         const state = data.state || { status: "running" };
         renderPricesSyncStatus(state);
 
         if (state.status === "running") {
-          alert("✅ Sincronización iniciada en lotes de 32 clientes. Continuará automáticamente en segundo plano.");
+          alert("✅ Sync started in batches of 32 customers. It will continue automatically in the background.");
           pricesSyncPollTimer = setTimeout(() => pollCustomerPricesSyncStatus(true), 15000);
         } else if (state.status === "completed") {
-          alert(`✅ Sincronización completada (${state.rowsCollected || 0} excepciones guardadas).`);
+          alert(`✅ Sync completed (${state.rowsCollected || 0} exceptions saved).`);
         }
       } catch (err) {
         renderPricesSyncStatus({ status: "error", lastError: err.message || String(err) });
@@ -677,21 +689,21 @@ Mozzarella fresca
       document.getElementById("viewMapping").classList.add("hidden");
       document.getElementById("viewReview").classList.remove("hidden");
 
-      document.getElementById("reviewHeaderMeta").textContent = "Cargando datos de revisión...";
+      document.getElementById("reviewHeaderMeta").textContent = "Loading review data...";
       document.getElementById("reviewLinesBody").innerHTML = "";
       document.getElementById("reviewWarning").textContent = "";
 
       try {
         const res = await fetch(`${APPS_SCRIPT_WEB_APP_URL}?action=orderReview&orderId=${encodeURIComponent(orderId)}`);
         const data = JSON.parse(await res.text());
-        if (!data || !data.success) throw new Error(data && data.message ? data.message : "No se pudo cargar la revisión.");
+        if (!data || !data.success) throw new Error(data && data.message ? data.message : "Could not load review.");
 
         reviewState = data;
         const o = data.order;
         document.getElementById("reviewHeaderMeta").innerHTML =
-          `<b>${escapeHtml(o.orderId)}</b> · Cliente: <b>${escapeHtml(o.displayCliente || o.customerName)}</b>` +
-          (o.addressName ? ` · Sucursal: <b>${escapeHtml(o.addressName)}</b>` : "") +
-          (o.rackbeatDraftNo ? ` · Borrador RB: <b>#${escapeHtml(o.rackbeatDraftNo)}</b>` : "");
+          `<b>${escapeHtml(o.orderId)}</b> · Customer: <b>${escapeHtml(o.displayCliente || o.customerName)}</b>` +
+          (o.addressName ? ` · Branch: <b>${escapeHtml(o.addressName)}</b>` : "") +
+          (o.rackbeatDraftNo ? ` · RB Draft: <b>#${escapeHtml(o.rackbeatDraftNo)}</b>` : "");
 
         const d = o.date ? new Date(o.date) : new Date();
         document.getElementById("reviewOrderDate").value = isNaN(d.getTime())
@@ -699,7 +711,7 @@ Mozzarella fresca
           : d.toISOString().slice(0, 10);
 
         document.getElementById("reviewWarning").textContent = data.missingMappingCount > 0
-          ? `⚠️ Hay ${data.missingMappingCount} línea(s) sin código Rackbeat mapeado en Barcode_Map.`
+          ? `⚠️ ${data.missingMappingCount} line(s) are missing a Rackbeat code in Barcode_Map.`
           : "";
 
         renderReviewLines();
@@ -717,12 +729,12 @@ Mozzarella fresca
         const subtotal = Math.round((Number(l.quantity) || 0) * (Number(l.unitPrice) || 0) * 100) / 100;
         total += subtotal;
         const srcBadge = l.priceSource === "custom"
-          ? `<span class="badge warn">Especial</span>`
+          ? `<span class="badge warn">Special</span>`
           : `<span class="badge">Default</span>`;
 
         return `
           <tr>
-            <td><b>${escapeHtml(l.itemNo || "SIN MAPEO")}</b></td>
+            <td><b>${escapeHtml(l.itemNo || "UNMAPPED")}</b></td>
             <td>${escapeHtml(l.name || l.originalText || "")}</td>
             <td><input type="number" step="0.01" min="0.01" value="${l.quantity}" onchange="updateReviewLine(${idx}, 'quantity', this.value)"></td>
             <td>${escapeHtml(l.unit || "—")}</td>
@@ -747,7 +759,7 @@ Mozzarella fresca
       if (!reviewState || !reviewState.order) return;
       const btn = document.getElementById("btnSendOrderToRackbeat");
       btn.disabled = true;
-      btn.textContent = "⏳ Enviando...";
+      btn.textContent = "⏳ Sending...";
 
       try {
         const res = await fetch(APPS_SCRIPT_WEB_APP_URL, {
@@ -765,19 +777,19 @@ Mozzarella fresca
         const data = JSON.parse(await res.text());
 
         if (data && data.alreadySent && !forceResend) {
-          const ok = confirm(`${data.message}\n¿Deseas crear otro borrador en Rackbeat de todas formas?`);
+          const ok = confirm(`${data.message}\nCreate another draft in Rackbeat anyway?`);
           if (ok) {
             btn.disabled = false;
-            btn.textContent = "🚀 Enviar Orden a Rackbeat";
+            btn.textContent = "🚀 Send Order to Rackbeat";
             return sendReviewedOrderToRackbeat(true);
           }
-          throw new Error("Envío cancelado para evitar duplicado.");
+          throw new Error("Send cancelled to avoid duplicate.");
         }
 
-        if (!data || !data.success) throw new Error(data && data.message ? data.message : "Error en POST a Rackbeat.");
+        if (!data || !data.success) throw new Error(data && data.message ? data.message : "Rackbeat POST error.");
 
         showToast3s(
-          `✅ Enviada a Rackbeat${data.rackbeatDraftNo ? " (Borrador #" + data.rackbeatDraftNo + ")" : ""}`,
+          `✅ Sent to Rackbeat${data.rackbeatDraftNo ? " (Draft #" + data.rackbeatDraftNo + ")" : ""}`,
           true,
           () => openOrdersBoard()
         );
@@ -785,13 +797,13 @@ Mozzarella fresca
         showToast3s(`❌ Error: ${err.message || err}`, false);
       } finally {
         btn.disabled = false;
-        btn.textContent = "🚀 Enviar Orden a Rackbeat";
+        btn.textContent = "🚀 Send Order to Rackbeat";
       }
     }
 
     async function loadMappingWorkspace() {
       const sumEl = document.getElementById("mappingSummary");
-      sumEl.textContent = "Cargando catálogo y códigos sin mapear...";
+      sumEl.textContent = "Loading catalog and unmapped codes...";
       try {
         const [catRes, unmRes] = await Promise.all([
           fetch(`${APPS_SCRIPT_WEB_APP_URL}?action=catalog`),
@@ -805,7 +817,7 @@ Mozzarella fresca
         }
         unmappedCache = (unmData && unmData.success && Array.isArray(unmData.unmapped)) ? unmData.unmapped : [];
 
-        sumEl.textContent = `Pendientes: ${unmappedCache.length} · Mapeados: ${unmData.mappedCount || 0} · Productos en caché: ${productsCache.length}`;
+        sumEl.textContent = `Pending: ${unmappedCache.length} · Mapped: ${unmData.mappedCount || 0} · Cached products: ${productsCache.length}`;
         renderUnmappedList();
       } catch (err) {
         sumEl.textContent = `Error: ${err.message || err}`;
@@ -815,20 +827,20 @@ Mozzarella fresca
     function renderUnmappedList() {
       const el = document.getElementById("unmappedList");
       if (!unmappedCache.length) {
-        el.innerHTML = `<p class="meta-note" style="text-align:center;">¡Todo mapeado! No hay códigos escaneados pendientes.</p>`;
+        el.innerHTML = `<p class="meta-note" style="text-align:center;">All mapped! No pending scanned codes.</p>`;
         return;
       }
       el.innerHTML = unmappedCache.map((u) => `
         <div class="order-card">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
             <b>${escapeHtml(u.barcode)}</b>
-            <span class="badge warn">${u.occurrences}x escaneado</span>
+            <span class="badge warn">${u.occurrences}x scanned</span>
           </div>
           <div class="order-meta">
-            Ejemplo: <b>${escapeHtml(u.sampleProduct || "—")}</b> · ${escapeHtml(u.sampleClient || "")}
+            Sample: <b>${escapeHtml(u.sampleProduct || "—")}</b> · ${escapeHtml(u.sampleClient || "")}
           </div>
           <button type="button" class="btn-success" onclick="openMapBarcodeModal('${escapeHtml(u.barcode)}')">
-            🔗 Mapear a Rackbeat
+            🔗 Map to Rackbeat
           </button>
         </div>
       `).join("");
@@ -838,7 +850,7 @@ Mozzarella fresca
       const item = unmappedCache.find(x => x.barcode === barcode);
       mappingTargetBarcode = barcode;
       document.getElementById("mapBarcodeDisplay").textContent = barcode;
-      document.getElementById("mapSampleText").textContent = item ? `Producto visto: ${item.sampleProduct} (${item.sampleClient})` : "";
+      document.getElementById("mapSampleText").textContent = item ? `Seen item: ${item.sampleProduct} (${item.sampleClient})` : "";
       document.getElementById("mapProductSearch").value = "";
       document.getElementById("mapPackQty").value = "1";
       document.getElementById("mapEntryType").value = "quantity";
@@ -870,11 +882,11 @@ Mozzarella fresca
     async function submitBarcodeMapping() {
       const sel = document.getElementById("mapProductSelect");
       const opt = sel.options[sel.selectedIndex];
-      if (!mappingTargetBarcode || !opt) { alert("Selecciona un producto de Rackbeat."); return; }
+      if (!mappingTargetBarcode || !opt) { alert("Select a Rackbeat product."); return; }
 
       const btn = document.getElementById("btnSaveMapping");
       btn.disabled = true;
-      btn.textContent = "⏳ Guardando...";
+      btn.textContent = "⏳ Saving...";
       try {
         const res = JSON.parse(await (await fetch(APPS_SCRIPT_WEB_APP_URL, {
           method: "POST",
@@ -889,31 +901,31 @@ Mozzarella fresca
             entryType: document.getElementById("mapEntryType").value
           })
         })).text());
-        if (!res || !res.success) throw new Error(res && res.message ? res.message : "No se pudo guardar el mapeo.");
+        if (!res || !res.success) throw new Error(res && res.message ? res.message : "Could not save mapping.");
 
         closeMapBarcodeModal();
-        alert("✅ Mapeo guardado en Barcode_Map.");
+        alert("✅ Mapping saved to Barcode_Map.");
         loadMappingWorkspace();
       } catch (err) {
         alert("Error: " + (err.message || err));
       } finally {
         btn.disabled = false;
-        btn.textContent = "💾 Guardar en Barcode_Map";
+        btn.textContent = "💾 Save to Barcode_Map";
       }
     }
 
     async function loadOrdersBoard() {
       const statusEl = document.getElementById("ordersListStatus");
       const listEl = document.getElementById("ordersList");
-      statusEl.textContent = "Cargando órdenes...";
+      statusEl.textContent = "Loading orders...";
 
       try {
         const res = await fetch(`${APPS_SCRIPT_WEB_APP_URL}?action=orders`);
         const data = JSON.parse(await res.text());
-        if (!data || !data.success) throw new Error(data && data.message ? data.message : "No se pudieron cargar las órdenes.");
+        if (!data || !data.success) throw new Error(data && data.message ? data.message : "Could not load orders.");
 
         ordersCache = Array.isArray(data.orders) ? data.orders : [];
-        statusEl.textContent = `${ordersCache.length} órdenes en el tablero`;
+        statusEl.textContent = `${ordersCache.length} order(s) on board`;
         renderOrdersBoard();
       } catch (err) {
         statusEl.textContent = `Error: ${err.message || err}`;
@@ -924,7 +936,7 @@ Mozzarella fresca
     function renderOrdersBoard() {
       const listEl = document.getElementById("ordersList");
       if (!ordersCache.length) {
-        listEl.innerHTML = `<p class="meta-note" style="text-align:center;">No hay órdenes creadas todavía.</p>`;
+        listEl.innerHTML = `<p class="meta-note" style="text-align:center;">No orders created yet.</p>`;
         return;
       }
 
@@ -944,19 +956,19 @@ Mozzarella fresca
             ? "success"
             : (statusLower === "en proceso" ? "warn" : ""));
         const dateStr = o.date ? new Date(o.date).toLocaleString() : "";
-        const assignedTxt = o.assignedTo ? ` · Asignada a: <b>${escapeHtml(o.assignedTo)}</b>` : "";
-        const draftTxt = o.rackbeatDraftNo ? ` · RB Borrador: <b>#${escapeHtml(o.rackbeatDraftNo)}</b>` : "";
+        const assignedTxt = o.assignedTo ? ` · Assigned to: <b>${escapeHtml(o.assignedTo)}</b>` : "";
+        const draftTxt = o.rackbeatDraftNo ? ` · RB Draft: <b>#${escapeHtml(o.rackbeatDraftNo)}</b>` : "";
 
         const manageButtons = canManage
           ? `
             ${(statusLower !== "completada" && statusLower !== "enviado")
-              ? `<button type="button" class="btn-warning" onclick="openEditOrderModal('${escapeHtml(o.orderId)}')">✏️ Modificar</button>`
+              ? `<button type="button" class="btn-warning" onclick="openEditOrderModal('${escapeHtml(o.orderId)}')">✏️ Edit</button>`
               : ""}
-            <button type="button" class="btn-danger" onclick="deleteOrderById('${escapeHtml(o.orderId)}')">🗑️ Eliminar</button>
+            <button type="button" class="btn-danger" onclick="deleteOrderById('${escapeHtml(o.orderId)}')">🗑️ Delete</button>
           `
           : "";
 
-        const completeLabel = (statusLower === "completada" || statusLower === "enviado") ? "✏️ Editar / Recompletar" : "📷 Completar";
+        const completeLabel = (statusLower === "completada" || statusLower === "enviado") ? "✏️ Edit / Recomplete" : "📷 Complete";
         const completeButton = `
           <button type="button" class="btn-success" onclick="startCompletingOrder('${escapeHtml(o.orderId)}')">
             ${completeLabel}
@@ -964,18 +976,18 @@ Mozzarella fresca
         `;
 
         const reviewButton = (isAdmin && (statusLower === "completada" || statusLower === "enviado"))
-          ? `<button type="button" style="background:#0f172a;" onclick="openOrderReview('${escapeHtml(o.orderId)}')">🧾 Revisar / Enviar RB</button>`
+          ? `<button type="button" style="background:#0f172a;" onclick="openOrderReview('${escapeHtml(o.orderId)}')">🧾 Review / Send RB</button>`
           : "";
 
         return `
           <div class="order-card ${statusClass}">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
               <b>${escapeHtml(o.orderId)}</b>
-              <span class="badge ${badgeClass}">${escapeHtml(o.status)}</span>
+              <span class="badge ${badgeClass}">${escapeHtml(formatOrderStatus_(o.status))}</span>
             </div>
             <div style="font-size:18px; font-weight:bold; margin-top:6px;">${escapeHtml(o.displayCliente || o.customerName)}</div>
             <div class="order-meta">
-              Ítems: <b>${o.itemsCount}</b> · ${escapeHtml(dateStr)}${assignedTxt}${draftTxt}
+              Items: <b>${o.itemsCount}</b> · ${escapeHtml(dateStr)}${assignedTxt}${draftTxt}
             </div>
             <div class="order-btns">
               ${manageButtons}
@@ -992,19 +1004,19 @@ Mozzarella fresca
       const customer = customersCache.find((c) => String(c.customerNo) === String(customerNo));
       const addresses = customer && Array.isArray(customer.addresses) ? customer.addresses : [];
 
-      if (!customerNo) { alert("Selecciona un cliente de la lista."); return; }
+      if (!customerNo) { alert("Select a customer from the list."); return; }
       if (addresses.length >= 2 && !document.getElementById("addressSelect").value) {
-        alert("Selecciona una sucursal.");
+        alert("Select a branch.");
         return;
       }
       updateCustomerPreview();
 
       const lines = document.getElementById("rawOrderList").value.split("\n").map(l => l.trim()).filter(Boolean);
-      if (!lines.length) { alert("Ingresa al menos un producto."); return; }
+      if (!lines.length) { alert("Enter at least one item."); return; }
 
       const btn = document.getElementById("btnCreateOrder");
       btn.disabled = true;
-      btn.textContent = "⏳ Guardando...";
+      btn.textContent = "⏳ Saving...";
 
       try {
         const res = await fetch(APPS_SCRIPT_WEB_APP_URL, {
@@ -1022,17 +1034,17 @@ Mozzarella fresca
           })
         });
         const data = JSON.parse(await res.text());
-        if (!data || !data.success) throw new Error(data && data.message ? data.message : "Error al crear orden.");
+        if (!data || !data.success) throw new Error(data && data.message ? data.message : "Failed to create order.");
 
         document.getElementById("rawOrderList").value = "";
         clearCustomerSelection();
-        alert(`✅ Orden ${data.orderId} creada como Pendiente.`);
+        alert(`✅ Order ${data.orderId} created as Pending.`);
         openOrdersBoard();
       } catch (err) {
         alert("Error: " + (err.message || err));
       } finally {
         btn.disabled = false;
-        btn.textContent = "💾 Guardar Orden Pendiente";
+        btn.textContent = "💾 Save Pending Order";
       }
     }
 
@@ -1055,7 +1067,7 @@ Mozzarella fresca
       const div = document.createElement("div");
       div.className = "line-row";
       div.innerHTML = `
-        <input type="text" class="edit-line-input" value="${escapeHtml(text)}" placeholder="Producto o cantidad">
+        <input type="text" class="edit-line-input" value="${escapeHtml(text)}" placeholder="Product or quantity">
         <button type="button" class="btn-danger" onclick="this.parentElement.remove()">X</button>
       `;
       document.getElementById("editLinesContainer").appendChild(div);
@@ -1070,7 +1082,7 @@ Mozzarella fresca
       if (!editingOrderObj) return;
       const inputs = Array.from(document.querySelectorAll(".edit-line-input"));
       const texts = inputs.map(i => i.value.trim()).filter(Boolean);
-      if (!texts.length) { alert("La orden debe tener al menos una línea."); return; }
+      if (!texts.length) { alert("Order must have at least one line."); return; }
 
       const existingItems = Array.isArray(editingOrderObj.items) ? editingOrderObj.items : [];
       const mergedItems = texts.map((t, idx) => {
@@ -1081,7 +1093,7 @@ Mozzarella fresca
 
       const btn = document.getElementById("btnSaveEditOrder");
       btn.disabled = true;
-      btn.textContent = "⏳ Guardando...";
+      btn.textContent = "⏳ Saving...";
 
       try {
         const res = await fetch(APPS_SCRIPT_WEB_APP_URL, {
@@ -1101,21 +1113,21 @@ Mozzarella fresca
           })
         });
         const data = JSON.parse(await res.text());
-        if (!data || !data.success) throw new Error(data && data.message ? data.message : "No se pudo actualizar.");
+        if (!data || !data.success) throw new Error(data && data.message ? data.message : "Could not update order.");
 
         closeEditOrderModal();
-        alert("✅ Cambios guardados.");
+        alert("✅ Changes saved.");
         loadOrdersBoard();
       } catch (err) {
         alert("Error: " + (err.message || err));
       } finally {
         btn.disabled = false;
-        btn.textContent = "💾 Guardar Cambios";
+        btn.textContent = "💾 Save Changes";
       }
     }
 
     async function deleteOrderById(orderId) {
-      if (!confirm(`¿Eliminar la orden ${orderId}? Esta acción no se puede deshacer.`)) return;
+      if (!confirm(`Delete order ${orderId}? This cannot be undone.`)) return;
       try {
         const res = await fetch(APPS_SCRIPT_WEB_APP_URL, {
           method: "POST",
@@ -1123,7 +1135,7 @@ Mozzarella fresca
           body: JSON.stringify({ action: "deleteOrder", pin: currentSession.pin, orderId })
         });
         const data = JSON.parse(await res.text());
-        if (!data || !data.success) throw new Error(data && data.message ? data.message : "No se pudo eliminar.");
+        if (!data || !data.success) throw new Error(data && data.message ? data.message : "Could not delete order.");
         loadOrdersBoard();
       } catch (err) {
         alert("Error: " + (err.message || err));
@@ -1146,7 +1158,7 @@ Mozzarella fresca
         const data = JSON.parse(await res.text());
 
         if (!data || !data.success) {
-          const msg = (data && data.message) ? String(data.message) : "No se pudo tomar la orden.";
+          const msg = (data && data.message) ? String(data.message) : "Could not claim order.";
           if (!isAlreadyCompleted && msg.toLowerCase().indexOf("completada") === -1) {
             throw new Error(msg);
           }
@@ -1166,9 +1178,9 @@ Mozzarella fresca
           ? JSON.parse(JSON.stringify(order.items))
           : [];
 
-        document.getElementById("workerClientHeader").textContent = "Pedido: " + activeOrderMeta.displayLabel;
+        document.getElementById("workerClientHeader").textContent = "Order: " + activeOrderMeta.displayLabel;
         document.getElementById("workerOrderMeta").textContent =
-          `${activeOrderId} · Estado: ${activeOrderStatus} · Trabajando: ${currentSession.name}`;
+          `${activeOrderId} · Status: ${formatOrderStatus_(activeOrderStatus)} · Working: ${currentSession.name}`;
         renderProductList();
 
         document.getElementById("viewBoard").classList.add("hidden");
@@ -1177,17 +1189,17 @@ Mozzarella fresca
         document.getElementById("viewReview").classList.add("hidden");
         document.getElementById("viewWorker").classList.remove("hidden");
       } catch (err) {
-        alert("Error al abrir la orden: " + (err.message || err));
+        alert("Error opening order: " + (err.message || err));
         loadOrdersBoard();
       }
     }
 
     async function saveOrderChangesDraft() {
       if (!activeOrderId) return;
-      if (!currentOrder.length) { alert("Agrega al menos un producto."); return; }
+      if (!currentOrder.length) { alert("Add at least one item."); return; }
 
       const btn = document.getElementById("saveDraftOrderBtn");
-      if (btn) { btn.disabled = true; btn.textContent = "⏳ Guardando cambios..."; }
+      if (btn) { btn.disabled = true; btn.textContent = "⏳ Saving changes..."; }
 
       try {
         const res = await fetch(APPS_SCRIPT_WEB_APP_URL, {
@@ -1207,16 +1219,16 @@ Mozzarella fresca
           })
         });
         const data = JSON.parse(await res.text());
-        if (!data || !data.success) throw new Error(data && data.message ? data.message : "No se pudieron guardar los cambios.");
+        if (!data || !data.success) throw new Error(data && data.message ? data.message : "Could not save changes.");
 
         if (data.status) activeOrderStatus = data.status;
         document.getElementById("workerOrderMeta").textContent =
-          `${activeOrderId} · Estado: ${activeOrderStatus} · Guardado por ${currentSession.name}`;
-        alert("✅ Cambios guardados sin cerrar la orden.");
+          `${activeOrderId} · Status: ${formatOrderStatus_(activeOrderStatus)} · Saved by ${currentSession.name}`;
+        alert("✅ Changes saved without closing the order.");
       } catch (err) {
-        alert("Error al guardar: " + (err.message || err));
+        alert("Save error: " + (err.message || err));
       } finally {
-        if (btn) { btn.disabled = false; btn.textContent = "💾 Guardar cambios (sin cerrar)"; }
+        if (btn) { btn.disabled = false; btn.textContent = "💾 Save changes (keep open)"; }
       }
     }
 
@@ -1233,10 +1245,10 @@ Mozzarella fresca
 
     function removeLineFromActiveOrder(index) {
       if (currentOrder.length <= 1) {
-        alert("La orden debe mantener al menos 1 línea.");
+        alert("Order must keep at least 1 line.");
         return;
       }
-      if (!confirm("¿Quitar esta línea de la orden?")) return;
+      if (!confirm("Remove this line from the order?")) return;
       currentOrder.splice(index, 1);
       renderProductList();
     }
@@ -1250,20 +1262,20 @@ Mozzarella fresca
             <button type="button" class="btn-danger" style="width:auto; padding:6px 12px; font-size:14px; margin-bottom:0;" onclick="removeLineFromActiveOrder(${index})">✕</button>
           </div>
           <div>
-            ${item.completed ? `<span class="badge success">✓ Registrado</span>` : `<span class="badge">Pendiente</span>`}
-            ${item.barcode ? `<small style="display:block; margin-top:5px; color:#475569;">Cód: <b>${escapeHtml(item.barcode)}</b></small>` : ''}
-            ${item.completed && item.entryType === 'quantity' ? `<small style="display:block; color:#0284c7;">Cantidad: <b>${item.quantity}</b></small>` : ''}
-            ${item.completed && item.entryType === 'weight' ? `<small style="display:block; color:#0284c7;">Pesos: <b>${item.weights.join(' kg, ')} kg</b> (Total: ${item.totalWeight} kg)</small>` : ''}
+            ${item.completed ? `<span class="badge success">✓ Recorded</span>` : `<span class="badge">Pending</span>`}
+            ${item.barcode ? `<small style="display:block; margin-top:5px; color:#475569;">Code: <b>${escapeHtml(item.barcode)}</b></small>` : ''}
+            ${item.completed && item.entryType === 'quantity' ? `<small style="display:block; color:#0284c7;">Quantity: <b>${item.quantity}</b></small>` : ''}
+            ${item.completed && item.entryType === 'weight' ? `<small style="display:block; color:#0284c7;">Weights: <b>${item.weights.join(' kg, ')} kg</b> (Total: ${item.totalWeight} kg)</small>` : ''}
           </div>
           <button type="button" style="margin-top:10px;" onclick="openScannerModal(${index})">
-            ${item.completed ? '✏️ Modificar / Volver a Escanear' : '📷 Escanear y Registrar'}
+            ${item.completed ? '✏️ Edit / Scan Again' : '📷 Scan & Record'}
           </button>
         </div>
       `).join("");
     }
 
     async function finishAndSendOrder() {
-      if (!currentOrder.length) { alert("Agrega al menos un producto."); return; }
+      if (!currentOrder.length) { alert("Add at least one item."); return; }
       const payload = {
         action: "completeOrder",
         pin: currentSession.pin,
@@ -1275,11 +1287,11 @@ Mozzarella fresca
         addressName: activeOrderMeta.addressName,
         items: currentOrder
       };
-      if (!confirm("¿Finalizar y marcar esta orden como Completada?")) return;
+      if (!confirm("Complete and mark this order as Completed?")) return;
 
       const btn = document.getElementById("sendOrderBtn");
       btn.disabled = true;
-      btn.textContent = "⏳ Enviando pedido...";
+      btn.textContent = "⏳ Submitting order...";
       try {
         const res = await fetch(APPS_SCRIPT_WEB_APP_URL, {
           method: "POST",
@@ -1287,8 +1299,8 @@ Mozzarella fresca
           body: JSON.stringify(payload)
         });
         const data = JSON.parse(await res.text());
-        if (!data || !data.success) throw new Error(data && data.message ? data.message : "Error al guardar.");
-        alert("✅ Orden completada y guardada en Google Sheets.");
+        if (!data || !data.success) throw new Error(data && data.message ? data.message : "Failed to save.");
+        alert("✅ Order completed and saved to Google Sheets.");
         activeOrderId = "";
         activeOrderStatus = "Pendiente";
         currentOrder = [];
@@ -1297,27 +1309,27 @@ Mozzarella fresca
         alert("Error: " + (err.message || err));
       } finally {
         btn.disabled = false;
-        btn.textContent = "✅ Finalizar y Enviar Pedido";
+        btn.textContent = "✅ Complete & Submit Order";
       }
     }
 
     async function loadCustomersCache() {
       const statusEl = document.getElementById("customersSyncStatus");
-      statusEl.textContent = "Cargando caché de clientes...";
+      statusEl.textContent = "Loading customer cache...";
       try {
         const res = await fetch(`${APPS_SCRIPT_WEB_APP_URL}?action=customers`);
         const data = JSON.parse(await res.text());
-        if (!data || !data.success) throw new Error(data && data.message ? data.message : "Error leyendo clientes.");
+        if (!data || !data.success) throw new Error(data && data.message ? data.message : "Failed reading customers.");
         customersCache = Array.isArray(data.customers) ? data.customers : [];
-        const updatedTxt = data.updatedAt ? `Última sync: ${new Date(data.updatedAt).toLocaleString()}` : "Sin sincronizar";
-        statusEl.textContent = `${customersCache.length} clientes disponibles · ${updatedTxt}`;
+        const updatedTxt = data.updatedAt ? `Last sync: ${new Date(data.updatedAt).toLocaleString()}` : "Not synced";
+        statusEl.textContent = `${customersCache.length} customers available · ${updatedTxt}`;
       } catch (err) {
-        statusEl.textContent = `Error cargando clientes: ${err.message || err}`;
+        statusEl.textContent = `Error loading customers: ${err.message || err}`;
       }
     }
 
     async function syncRackbeatCache(actionName, btnId, statusId, labelDefault, labelBusy, formatSuccess) {
-      if (!currentSession || currentSession.role !== "Administrador") { alert("Solo Administrador puede sincronizar."); return null; }
+      if (!currentSession || currentSession.role !== "Administrador") { alert("Only Administrators can sync."); return null; }
       const btn = document.getElementById(btnId);
       const statusEl = document.getElementById(statusId);
       btn.disabled = true; btn.textContent = labelBusy;
@@ -1327,7 +1339,7 @@ Mozzarella fresca
           body: JSON.stringify({ action: actionName, pin: currentSession.pin })
         });
         const data = JSON.parse(await res.text());
-        if (!data || !data.success) throw new Error(data && data.message ? data.message : "Error al sincronizar.");
+        if (!data || !data.success) throw new Error(data && data.message ? data.message : "Sync failed.");
         const msg = formatSuccess(data);
         statusEl.textContent = msg;
         alert(`✅ ${msg}`);
@@ -1343,15 +1355,15 @@ Mozzarella fresca
 
     async function syncCustomersFromRackbeat() {
       const data = await syncRackbeatCache("syncCustomers", "btnSyncCustomers", "customersSyncStatus",
-        "☁️ Sincronizar Clientes y Sucursales", "⏳ Sincronizando clientes...",
-        d => `Clientes: ${d.customersSynced} · Sucursales: ${d.addressesSynced}`);
+        "☁️ Sync Customers & Addresses", "⏳ Syncing customers...",
+        d => `Customers: ${d.customersSynced} · Addresses: ${d.addressesSynced}`);
       if (data) { clearCustomerSelection(); await loadCustomersCache(); }
     }
 
     async function syncProductsFromRackbeat() {
       const data = await syncRackbeatCache("syncProducts", "btnSyncProducts", "productsSyncStatus",
-        "📦 Sincronizar Productos", "⏳ Sincronizando productos...",
-        d => `Productos sincronizados: ${d.syncedCount}`);
+        "📦 Sync Products", "⏳ Syncing products...",
+        d => `Products synced: ${d.syncedCount}`);
       if (data) {
         try {
           const cat = JSON.parse(await (await fetch(`${APPS_SCRIPT_WEB_APP_URL}?action=catalog`)).text());
@@ -1378,14 +1390,14 @@ Mozzarella fresca
       }).slice(0, 30);
 
       if (!matches.length) {
-        box.innerHTML = `<div class="suggestion-item" style="color:#64748b; cursor:default;">Sin coincidencias.</div>`;
+        box.innerHTML = `<div class="suggestion-item" style="color:#64748b; cursor:default;">No matches.</div>`;
         box.classList.remove("hidden");
         return;
       }
 
       box.innerHTML = matches.map((c) => {
         const cnt = Array.isArray(c.addresses) ? c.addresses.length : 0;
-        const hint = cnt >= 2 ? ` <small style="color:#2563eb;">(${cnt} sucursales)</small>` : "";
+        const hint = cnt >= 2 ? ` <small style="color:#2563eb;">(${cnt} branches)</small>` : "";
         return `<div class="suggestion-item" onclick="selectCustomerFromSearch('${escapeHtml(String(c.customerNo))}')"><b>${escapeHtml(String(c.customerNo))}</b> — ${escapeHtml(c.customerName)}${hint}</div>`;
       }).join("");
       box.classList.remove("hidden");
@@ -1413,7 +1425,7 @@ Mozzarella fresca
       const customerNo = document.getElementById("customerSelect").value;
       const addressGroup = document.getElementById("addressGroup");
       const addressSelect = document.getElementById("addressSelect");
-      addressSelect.innerHTML = `<option value="">-- Selecciona una sucursal --</option>`;
+      addressSelect.innerHTML = `<option value="">-- Select a branch --</option>`;
       if (!customerNo) { addressGroup.classList.add("hidden"); return; }
 
       const c = customersCache.find(x => String(x.customerNo) === String(customerNo));
@@ -1423,7 +1435,7 @@ Mozzarella fresca
         addrs.forEach(a => {
           const opt = document.createElement("option");
           opt.value = String(a.addressId);
-          opt.textContent = a.addressName || `Dirección #${a.addressId}`;
+          opt.textContent = a.addressName || `Address #${a.addressId}`;
           addressSelect.appendChild(opt);
         });
         addressGroup.classList.remove("hidden");
@@ -1507,7 +1519,7 @@ Mozzarella fresca
         ? item.weights.map(w => Number(w)).filter(w => !isNaN(w) && w > 0)
         : [];
 
-      document.getElementById("scanProductTitle").innerText = item.originalText || "Producto";
+      document.getElementById("scanProductTitle").innerText = item.originalText || "Product";
       document.getElementById("scannedBarcode").value = item.barcode || "";
       document.getElementById("entryType").value = savedType;
       document.getElementById("inputQuantity").value = item.quantity || 1;
@@ -1534,15 +1546,15 @@ Mozzarella fresca
       document.getElementById("btnRescan").classList.add("hidden");
       document.getElementById("reader").classList.remove("hidden");
       clearDebug();
-      logDebug("🔍 INICIANDO CÁMARA...");
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { logDebug("❌ ERROR: mediaDevices no disponible.", true); return; }
+      logDebug("🔍 STARTING CAMERA...");
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { logDebug("❌ ERROR: mediaDevices unavailable.", true); return; }
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
         stream.getTracks().forEach(t => t.stop());
       } catch (err) { logDebug("❌ ERROR getUserMedia: " + err.name + " - " + err.message, true); return; }
       try {
         const devices = await Html5Qrcode.getCameras();
-        if (!devices || !devices.length) { logDebug("❌ No se detectaron cámaras.", true); return; }
+        if (!devices || !devices.length) { logDebug("❌ No cameras detected.", true); return; }
         let selectedCamId = devices[0].id;
         for (const dev of devices) {
           const label = (dev.label || "").toLowerCase();
@@ -1560,17 +1572,17 @@ Mozzarella fresca
             document.getElementById("scannedBarcode").value = decodedText;
             playScanBeep("ok");
             if (navigator.vibrate) navigator.vibrate(150);
-            logDebug("🎉 Código detectado: " + decodedText);
+            logDebug("🎉 Code detected: " + decodedText);
             await stopLiveCamera();
             document.getElementById("reader").classList.add("hidden");
-            document.getElementById("scanStatusBanner").innerText = "✅ Escaneado: " + decodedText;
+            document.getElementById("scanStatusBanner").innerText = "✅ Scanned: " + decodedText;
             document.getElementById("scanStatusBanner").classList.remove("hidden");
             document.getElementById("btnRescan").classList.remove("hidden");
           },
           () => {}
         );
-        logDebug("✅ Cámara lista. Apunta al código.");
-      } catch (err) { logDebug("❌ ERROR al iniciar escáner: " + err.name + " - " + err.message, true); }
+        logDebug("✅ Camera ready. Point at the code.");
+      } catch (err) { logDebug("❌ ERROR starting scanner: " + err.name + " - " + err.message, true); }
     }
 
     async function stopLiveCamera() {
@@ -1595,7 +1607,7 @@ Mozzarella fresca
       const val = (value !== undefined && value !== null) ? value : "";
       const div = document.createElement("div");
       div.className = "weight-row";
-      div.innerHTML = `<input type="number" step="0.01" placeholder="Ej. 3.50" value="${val}" class="weight-val"><button type="button" class="btn-danger" onclick="this.parentElement.remove()">X</button>`;
+      div.innerHTML = `<input type="number" step="0.01" placeholder="e.g. 3.50" value="${val}" class="weight-val"><button type="button" class="btn-danger" onclick="this.parentElement.remove()">X</button>`;
       document.getElementById("weightsContainer").appendChild(div);
     }
 
