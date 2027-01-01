@@ -258,6 +258,9 @@
 
         <div class="row-actions">
           <button type="button" class="btn-secondary" onclick="openOrdersBoard()">⬅ Back to Board</button>
+          <button type="button" class="btn-warning" id="btnSaveReviewChanges" onclick="saveReviewChanges()">
+            💾 Save Review Changes
+          </button>
           <button type="button" class="btn-success" id="btnSendOrderToRackbeat" onclick="sendReviewedOrderToRackbeat(false)">
             🚀 Send Order to Rackbeat
           </button>
@@ -710,10 +713,6 @@ Fresh mozzarella
           ? new Date().toISOString().slice(0, 10)
           : d.toISOString().slice(0, 10);
 
-        document.getElementById("reviewWarning").textContent = data.missingMappingCount > 0
-          ? `⚠️ ${data.missingMappingCount} line(s) are missing a Rackbeat code in Barcode_Map.`
-          : "";
-
         renderReviewLines();
       } catch (err) {
         document.getElementById("reviewHeaderMeta").textContent = `Error: ${err.message || err}`;
@@ -723,42 +722,119 @@ Fresh mozzarella
     function renderReviewLines() {
       const tbody = document.getElementById("reviewLinesBody");
       const lines = (reviewState && reviewState.lines) || [];
+      const products = (reviewState && Array.isArray(reviewState.products)) ? reviewState.products : [];
       let total = 0;
-    
+      let unmappedCount = 0;
+
       tbody.innerHTML = lines.map((l, idx) => {
-        const subtotal = Math.round((Number(l.quantity) || 0) * (Number(l.unitPrice) || 0) * 100) / 100;
+        const qty = Number(l.quantity) || 0;
+        const unitPrice = Number(l.unitPrice) || 0;
+        const subtotal = Math.round(qty * unitPrice * 100) / 100;
         total += subtotal;
-        const srcBadge = l.priceSource === "custom"
-          ? `<span class="badge warn">Special</span>`
-          : `<span class="badge">Default</span>`;
+        if (!l.itemNo) unmappedCount++;
+
+        const optionsHtml = [
+          `<option value="">${l.itemNo ? escapeHtml(l.itemNo) : "UNMAPPED"}</option>`
+        ].concat(
+          products.map(p => {
+            const sel = String(p.itemNo) === String(l.itemNo) ? "selected" : "";
+            return `<option value="${escapeHtml(p.itemNo)}" ${sel}>${escapeHtml(p.itemNo)} — ${escapeHtml(p.name)}</option>`;
+          })
+        ).join("");
+
+        const srcBadge = l.overridden || l.priceSource === "manual"
+          ? `<span class="badge dark">Manual</span>`
+          : (l.priceSource === "custom"
+            ? `<span class="badge warn">Special</span>`
+            : `<span class="badge">Default</span>`);
+
         const orderedSubline = l.originalText
           ? `<div style="font-size:12px; color:#1d4ed8; margin-top:2px;">Ordered: ${escapeHtml(l.originalText)}</div>`
           : "";
-    
+
         return `
           <tr>
-            <td><b>${escapeHtml(l.itemNo || "UNMAPPED")}</b></td>
+            <td style="min-width:190px;">
+              <select style="font-size:13px; padding:6px; margin-bottom:0;" onchange="onReviewProductChange(${idx}, this.value)">
+                ${optionsHtml}
+              </select>
+            </td>
             <td>
               <div>${escapeHtml(l.name || l.originalText || "")}</div>
               ${orderedSubline}
             </td>
-            <td><input type="number" step="0.01" min="0.01" value="${l.quantity}" onchange="updateReviewLine(${idx}, 'quantity', this.value)"></td>
+            <td><input type="number" step="0.01" min="0.01" value="${qty}" onchange="updateReviewLine(${idx}, 'quantity', this.value)"></td>
             <td>${escapeHtml(l.unit || "—")}</td>
-            <td><input type="number" step="0.01" min="0" value="${l.unitPrice}" onchange="updateReviewLine(${idx}, 'unitPrice', this.value)"></td>
+            <td><input type="number" step="0.01" min="0" value="${unitPrice}" onchange="updateReviewLine(${idx}, 'unitPrice', this.value)"></td>
             <td>${srcBadge}</td>
             <td><b>${subtotal.toFixed(2)}</b></td>
           </tr>
         `;
       }).join("");
-    
+
       document.getElementById("reviewTotalExVat").textContent = (Math.round(total * 100) / 100).toFixed(2);
+      document.getElementById("reviewWarning").textContent = unmappedCount > 0
+        ? `⚠️ ${unmappedCount} line(s) are missing a Rackbeat code in Barcode_Map.`
+        : "";
+      const sendBtn = document.getElementById("btnSendOrderToRackbeat");
+      if (sendBtn) sendBtn.disabled = unmappedCount > 0;
+    }
+
+    function onReviewProductChange(idx, newItemNo) {
+      if (!reviewState || !reviewState.lines || !reviewState.lines[idx]) return;
+      const line = reviewState.lines[idx];
+      const products = Array.isArray(reviewState.products) ? reviewState.products : [];
+      const found = products.find(p => String(p.itemNo) === String(newItemNo));
+
+      line.itemNo = String(newItemNo || "").trim();
+      if (found) {
+        line.name = found.name || line.name;
+        line.unit = found.unit || line.unit;
+        if (line.priceSource !== "custom") {
+          line.unitPrice = Number(found.defaultPrice) || 0;
+        }
+      }
+      line.mapped = Boolean(line.itemNo);
+      line.overridden = true;
+      line.priceSource = "manual";
+      renderReviewLines();
     }
 
     function updateReviewLine(idx, field, val) {
       if (!reviewState || !reviewState.lines || !reviewState.lines[idx]) return;
       const num = Number(val);
       reviewState.lines[idx][field] = isNaN(num) ? 0 : num;
+      reviewState.lines[idx].overridden = true;
+      reviewState.lines[idx].priceSource = "manual";
       renderReviewLines();
+    }
+
+    async function saveReviewChanges() {
+      if (!reviewState || !reviewState.order) return;
+      const btn = document.getElementById("btnSaveReviewChanges");
+      btn.disabled = true;
+      btn.textContent = "⏳ Saving...";
+
+      try {
+        const res = await fetch(APPS_SCRIPT_WEB_APP_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            action: "saveReviewOverrides",
+            pin: currentSession.pin,
+            orderId: reviewState.order.orderId,
+            lines: reviewState.lines
+          })
+        });
+        const data = JSON.parse(await res.text());
+        if (!data || !data.success) throw new Error(data && data.message ? data.message : "Could not save review changes.");
+        showToast3s(`✅ Saved ${data.overridesCount} review override(s).`, true);
+      } catch (err) {
+        showToast3s(`❌ ${err.message || err}`, false);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "💾 Save Review Changes";
+      }
     }
 
     async function sendReviewedOrderToRackbeat(forceResend) {
