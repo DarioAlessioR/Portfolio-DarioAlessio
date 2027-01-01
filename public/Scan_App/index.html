@@ -138,6 +138,17 @@
     .review-table th, .review-table td { border-bottom: 1px solid #cbd5e1; padding: 8px 6px; text-align: left; vertical-align: middle; }
     .review-table input { width: 92px; padding: 6px; font-size: 14px; margin-bottom: 0; }
 
+    .review-search-wrap { position: relative; min-width: 220px; }
+    .review-search-wrap input { width: 100%; font-size: 13px; padding: 6px 8px; margin-bottom: 0; }
+    .review-suggestions {
+      position: absolute; left: 0; right: 0; top: calc(100% + 2px); z-index: 600;
+      background: #fff; border: 1px solid #94a3b8; border-radius: 6px;
+      max-height: 220px; overflow-y: auto; box-shadow: 0 8px 18px rgba(0,0,0,0.18);
+    }
+    .review-suggestion-item { padding: 8px; border-bottom: 1px solid #e2e8f0; cursor: pointer; font-size: 13px; }
+    .review-suggestion-item:last-child { border-bottom: none; }
+    .review-suggestion-item:hover { background: #eff6ff; }
+
     .toast-banner {
       position: fixed; left: 50%; top: 18px; transform: translateX(-50%);
       z-index: 100000; min-width: 280px; max-width: 92vw;
@@ -471,8 +482,13 @@ Fresh mozzarella
     document.addEventListener("click", (e) => {
       const box = document.getElementById("customerSuggestions");
       const input = document.getElementById("customerSearchInput");
-      if (!box || !input) return;
-      if (!box.contains(e.target) && e.target !== input) box.classList.add("hidden");
+      if (box && input && !box.contains(e.target) && e.target !== input) box.classList.add("hidden");
+
+      document.querySelectorAll(".review-suggestions").forEach(el => {
+        if (!el.contains(e.target) && e.target.getAttribute("data-review-search") !== "1") {
+          el.classList.add("hidden");
+        }
+      });
     });
 
     function isAdminOrLeader() {
@@ -722,7 +738,6 @@ Fresh mozzarella
     function renderReviewLines() {
       const tbody = document.getElementById("reviewLinesBody");
       const lines = (reviewState && reviewState.lines) || [];
-      const products = (reviewState && Array.isArray(reviewState.products)) ? reviewState.products : [];
       let total = 0;
       let unmappedCount = 0;
 
@@ -733,19 +748,11 @@ Fresh mozzarella
         total += subtotal;
         if (!l.itemNo) unmappedCount++;
 
-        const optionsHtml = [
-          `<option value="">${l.itemNo ? escapeHtml(l.itemNo) : "UNMAPPED"}</option>`
-        ].concat(
-          products.map(p => {
-            const sel = String(p.itemNo) === String(l.itemNo) ? "selected" : "";
-            return `<option value="${escapeHtml(p.itemNo)}" ${sel}>${escapeHtml(p.itemNo)} — ${escapeHtml(p.name)}</option>`;
-          })
-        ).join("");
-
-        const srcBadge = l.overridden || l.priceSource === "manual"
-          ? `<span class="badge dark">Manual</span>`
-          : (l.priceSource === "custom"
-            ? `<span class="badge warn">Special</span>`
+        const searchLabel = l.itemNo ? `${l.itemNo} — ${l.name || ""}` : "";
+        const srcBadge = l.priceSource === "custom"
+          ? `<span class="badge warn">Special</span>`
+          : (l.overridden || l.priceSource === "manual"
+            ? `<span class="badge dark">Manual</span>`
             : `<span class="badge">Default</span>`);
 
         const orderedSubline = l.originalText
@@ -754,10 +761,19 @@ Fresh mozzarella
 
         return `
           <tr>
-            <td style="min-width:190px;">
-              <select style="font-size:13px; padding:6px; margin-bottom:0;" onchange="onReviewProductChange(${idx}, this.value)">
-                ${optionsHtml}
-              </select>
+            <td>
+              <div class="review-search-wrap">
+                <input
+                  type="text"
+                  data-review-search="1"
+                  value="${escapeHtml(searchLabel)}"
+                  placeholder="Search code or name..."
+                  autocomplete="off"
+                  onfocus="onReviewProductSearch(${idx}, this.value)"
+                  oninput="onReviewProductSearch(${idx}, this.value)"
+                >
+                <div id="reviewSuggest_${idx}" class="review-suggestions hidden"></div>
+              </div>
             </td>
             <td>
               <div>${escapeHtml(l.name || l.originalText || "")}</div>
@@ -780,23 +796,66 @@ Fresh mozzarella
       if (sendBtn) sendBtn.disabled = unmappedCount > 0;
     }
 
+    function onReviewProductSearch(idx, queryText) {
+      const box = document.getElementById(`reviewSuggest_${idx}`);
+      if (!box || !reviewState) return;
+      const products = Array.isArray(reviewState.products) ? reviewState.products : [];
+      const custPrices = reviewState.customerPrices || {};
+      const q = normalizeSearchText_(queryText);
+
+      const matches = products.filter(p => {
+        if (!q) return true;
+        return normalizeSearchText_(p.itemNo).includes(q) || normalizeSearchText_(p.name).includes(q);
+      }).slice(0, 25);
+
+      if (!matches.length) {
+        box.innerHTML = `<div class="review-suggestion-item" style="color:#64748b; cursor:default;">No matches.</div>`;
+        box.classList.remove("hidden");
+        return;
+      }
+
+      box.innerHTML = matches.map(p => {
+        const cp = custPrices[String(p.itemNo || "").trim()];
+        const priceTag = cp
+          ? ` <b style="color:#b45309;">· Special: ${Number(cp.unitPrice).toFixed(2)}</b>`
+          : ` <span style="color:#64748b;">· ${Number(p.defaultPrice || 0).toFixed(2)}</span>`;
+        return `
+          <div class="review-suggestion-item" onclick="onReviewProductChange(${idx}, '${escapeHtml(String(p.itemNo))}')">
+            <b>${escapeHtml(String(p.itemNo))}</b> — ${escapeHtml(p.name || "")}${priceTag}
+          </div>
+        `;
+      }).join("");
+      box.classList.remove("hidden");
+    }
+
     function onReviewProductChange(idx, newItemNo) {
       if (!reviewState || !reviewState.lines || !reviewState.lines[idx]) return;
       const line = reviewState.lines[idx];
       const products = Array.isArray(reviewState.products) ? reviewState.products : [];
-      const found = products.find(p => String(p.itemNo) === String(newItemNo));
+      const custPrices = reviewState.customerPrices || {};
+      const cleanItemNo = String(newItemNo || "").trim();
+      const found = products.find(p => String(p.itemNo) === cleanItemNo);
 
-      line.itemNo = String(newItemNo || "").trim();
+      line.itemNo = cleanItemNo;
       if (found) {
         line.name = found.name || line.name;
         line.unit = found.unit || line.unit;
-        if (line.priceSource !== "custom") {
-          line.unitPrice = Number(found.defaultPrice) || 0;
-        }
       }
+
+      const cp = cleanItemNo ? custPrices[cleanItemNo] : null;
+      if (cp) {
+        line.unitPrice = Number(cp.unitPrice) || 0;
+        line.priceSource = "custom";
+      } else if (found) {
+        line.unitPrice = Number(found.defaultPrice) || 0;
+        line.priceSource = "default";
+      }
+
       line.mapped = Boolean(line.itemNo);
       line.overridden = true;
-      line.priceSource = "manual";
+
+      const box = document.getElementById(`reviewSuggest_${idx}`);
+      if (box) box.classList.add("hidden");
       renderReviewLines();
     }
 
